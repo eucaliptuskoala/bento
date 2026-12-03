@@ -105,4 +105,4 @@ open /Applications/Bento.app
 2. Sounds, notifications, menu bar capsule, auto-show. ✅
 3. IOPMAssertion, focus integration. ✅
 4. IOKit USB enumeration, live updates, details. ✅
-5. Settings, launch at login, USB eject/history, packaging. 🚧
+5. Settings, launch at login, USB eject/history. ⏳
