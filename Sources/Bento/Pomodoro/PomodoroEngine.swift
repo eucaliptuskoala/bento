@@ -40,7 +40,7 @@ final class PomodoroEngine {
 
     func setDuration(minutes: Int) {
         guard !isRunning && !isPaused else { return }
-        let clamped = min(max(minutes, 5), 120)
+        let clamped = min(max(minutes, 1), 120)
         focusMinutes = clamped
         phase = .focus
         remaining = Double(clamped * 60)

@@ -14,6 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        model.settings.applyAppearance()
         NotificationService.shared.prepare()
         statusController = StatusItemController(model: model)
 
@@ -46,7 +47,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 body: "Ready for another focus session."
             )
         }
-        NotificationService.shared.playChime()
+        NotificationService.shared.playChime(soundName: model.settings.completionSound)
         statusController?.show()
     }
 

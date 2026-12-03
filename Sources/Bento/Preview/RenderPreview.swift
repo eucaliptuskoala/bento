@@ -26,7 +26,31 @@ func renderPanelPreviews(to directory: String) {
 
     renderPill(scheme: .light, to: directoryURL.appendingPathComponent("pill-light.png"))
     renderPill(scheme: .dark, to: directoryURL.appendingPathComponent("pill-dark.png"))
+    renderSettingsPreviews(to: directoryURL)
     renderMenuIcons(to: directoryURL.appendingPathComponent("menu-icon.png"))
+}
+
+@MainActor
+private func renderSettingsPreviews(to directoryURL: URL) {
+    for scheme in [ColorScheme.light, ColorScheme.dark] {
+        let defaults = UserDefaults(suiteName: "Bento.PreviewDefaults") ?? .standard
+        let settings = SettingsStore(defaults: defaults)
+        settings.appearance = scheme == .dark ? .dark : .light
+        settings.focusPresets = SettingsStore.defaultPresets
+        settings.completionSound = SettingsStore.defaultSoundName
+
+        let appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
+        let view = SettingsView(settings: settings)
+            .environment(\.colorScheme, scheme)
+        renderView(
+            view,
+            size: NSSize(width: 344, height: 368),
+            appearance: appearance,
+            to: directoryURL.appendingPathComponent(
+                scheme == .dark ? "settings-dark.png" : "settings-light.png"
+            )
+        )
+    }
 }
 
 @MainActor
@@ -177,12 +201,26 @@ private func render(_ model: AppModel, scheme: ColorScheme, to url: URL) {
     let appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
     NSApp.appearance = appearance
 
+    let size = NSSize(
+        width: PanelMetrics.width,
+        height: PanelMetrics.panelHeight(for: model)
+    )
     let content = PanelView(model: model)
         .environment(\.colorScheme, scheme)
 
+    renderView(content, size: size, appearance: appearance, to: url)
+}
+
+@MainActor
+private func renderView<V: View>(
+    _ content: V,
+    size: NSSize,
+    appearance: NSAppearance?,
+    to url: URL
+) {
     let hosting = NSHostingView(rootView: content)
     hosting.appearance = appearance
-    hosting.frame = NSRect(x: 0, y: 0, width: 360, height: 560)
+    hosting.frame = NSRect(origin: .zero, size: size)
 
     let window = NSWindow(
         contentRect: hosting.frame,

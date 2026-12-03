@@ -2,6 +2,8 @@ import AppKit
 import SwiftUI
 
 struct FooterView: View {
+    var onOpenSettings: (() -> Void)?
+
     var body: some View {
         HStack(spacing: 7) {
             RoundedRectangle(cornerRadius: 1.5, style: .continuous)
@@ -15,8 +17,13 @@ struct FooterView: View {
 
             Spacer()
 
-            ActionText(title: "quit", color: Palette.secondary) {
-                NSApp.terminate(nil)
+            HStack(spacing: 14) {
+                ActionText(title: "settings", color: Palette.secondary) {
+                    onOpenSettings?()
+                }
+                ActionText(title: "quit", color: Palette.secondary) {
+                    NSApp.terminate(nil)
+                }
             }
         }
         .frame(height: 18)
@@ -25,10 +32,11 @@ struct FooterView: View {
 
 struct PanelView: View {
     let model: AppModel
+    var onOpenSettings: (() -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            FocusSection(engine: model.pomodoro)
+            FocusSection(engine: model.pomodoro, settings: model.settings)
 
             Spacer().frame(height: 14)
             Hairline()
@@ -44,10 +52,14 @@ struct PanelView: View {
 
             Spacer(minLength: 10)
 
-            FooterView()
+            FooterView(onOpenSettings: onOpenSettings)
         }
         .padding(16)
-        .frame(width: 360, height: 560, alignment: .topLeading)
+        .frame(
+            width: PanelMetrics.width,
+            height: PanelMetrics.panelHeight(for: model),
+            alignment: .topLeading
+        )
         .background(Palette.paper)
     }
 }

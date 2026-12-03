@@ -2,9 +2,16 @@ import SwiftUI
 
 struct FocusSection: View {
     let engine: PomodoroEngine
+    @ObservedObject var settings: SettingsStore
 
     private var isActive: Bool {
         engine.isRunning || engine.isPaused
+    }
+
+    private var stripProgress: Double {
+        isActive
+            ? engine.elapsedFraction
+            : Double(engine.focusMinutes) / Double(SettingsStore.maxPresetMinutes)
     }
 
     private var primaryTitle: String {
@@ -17,7 +24,7 @@ struct FocusSection: View {
         VStack(alignment: .leading, spacing: 10) {
             SectionHeader(engine.phase == .focus ? "FOCUS" : "BREAK")
 
-            TickStrip(progress: engine.elapsedFraction, isInteractive: !isActive) { minutes in
+            TickStrip(progress: stripProgress, isInteractive: !isActive) { minutes in
                 engine.setDuration(minutes: minutes)
             }
 
@@ -32,7 +39,7 @@ struct FocusSection: View {
                     Spacer()
                     phaseMenu
                 } else {
-                    ForEach([15, 25, 50], id: \.self) { minutes in
+                    ForEach(Array(settings.focusPresets.enumerated()), id: \.offset) { _, minutes in
                         ActionText(
                             title: "\(minutes)m",
                             color: engine.focusMinutes == minutes ? Palette.ink : Palette.secondary
@@ -80,7 +87,7 @@ struct FocusSection: View {
                     engine.resetCycles()
                 }
             } else {
-                ForEach([5, 10, 45, 60, 90, 120], id: \.self) { minutes in
+                ForEach([1, 5, 10, 15, 25, 45, 60, 90, 120], id: \.self) { minutes in
                     Button("\(minutes) minutes") {
                         engine.setDuration(minutes: minutes)
                     }

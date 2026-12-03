@@ -7,17 +7,23 @@ final class AppModel {
     let pomodoro = PomodoroEngine()
     let awake = AwakeModel()
     let usb: USBModel
+    let settings: SettingsStore
     var expandedDeviceIDs: Set<String> = []
     var onPhaseFinished: (@MainActor (PomodoroEngine.Phase) -> Void)?
+    var onLayoutChange: (@MainActor () -> Void)?
 
-    init(usb: USBModel? = nil) {
+    init(usb: USBModel? = nil, settings: SettingsStore? = nil) {
         self.usb = usb ?? .live()
+        self.settings = settings ?? SettingsStore()
         pomodoro.onSessionStateChange = { [weak self] in
             guard let self else { return }
             self.awake.setFocusActive(self.pomodoro.phase == .focus && self.pomodoro.isRunning)
         }
         pomodoro.onPhaseFinished = { [weak self] phase in
             self?.onPhaseFinished?(phase)
+        }
+        self.usb.onDevicesChange = { [weak self] in
+            self?.onLayoutChange?()
         }
     }
 
@@ -31,6 +37,7 @@ final class AppModel {
         } else {
             expandedDeviceIDs.insert(id)
         }
+        onLayoutChange?()
     }
 }
 
@@ -45,7 +52,8 @@ extension AppModel {
         let usb = mode == .empty
             ? USBModel(devices: [])
             : USBModel(devices: USBDevice.mock)
-        let model = AppModel(usb: usb)
+        let defaults = UserDefaults(suiteName: "Bento.PreviewDefaults") ?? .standard
+        let model = AppModel(usb: usb, settings: SettingsStore(defaults: defaults))
         model.awake.setDuration(30)
         model.awake.remaining = 18 * 60
         model.expandedDeviceIDs = ["hub"]

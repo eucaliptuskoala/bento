@@ -5,9 +5,16 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
     private var model: AppModel?
     private var controller: StatusItemController?
     private var failures: [String] = []
+    private var testDefaults: UserDefaults?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let model = AppModel()
+        let suiteName = "Bento.SelfTest"
+        let defaults = UserDefaults(suiteName: suiteName) ?? .standard
+        defaults.removePersistentDomain(forName: suiteName)
+        testDefaults = defaults
+
+        let settings = SettingsStore(defaults: defaults)
+        let model = AppModel(usb: USBModel(devices: USBDevice.mock), settings: settings)
         self.model = model
 
         let controller = StatusItemController(model: model)
@@ -27,17 +34,152 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func runChecks() {
-        guard let model, let controller else {
+        guard let model, let controller, let testDefaults else {
             print("SELF-TEST FAILED")
             print(" - test state missing")
             exit(1)
         }
+        let settings = model.settings
 
         if !controller.debugIsPopoverShown {
             failures.append("popover did not open")
         }
         print("debug: appActive=\(NSApp.isActive) buttonWindow=\(controller.debugButtonWindow != nil) windowVisible=\(controller.debugButtonWindow?.isVisible ?? false) popover=\(controller.debugIsPopoverShown)")
 
+        checkSettings(settings, defaults: testDefaults)
+        checkPanelSizing(model, controller: controller)
+        checkDurationRange(model)
+        checkTimer(model, controller: controller)
+        checkAwake(model)
+        checkPhaseFinish(model)
+
+        let hotKey = HotKeyManager {}
+        if !hotKey.isRegistered {
+            failures.append("hotkey could not be registered")
+        }
+        _ = hotKey
+
+        let pill = StatusPill.image(
+            text: model.pomodoro.timeText,
+            dimmed: false,
+            appearance: NSAppearance(named: .aqua) ?? NSApp.effectiveAppearance
+        )
+        if pill.size.width < 30 || pill.size.height < 10 {
+            failures.append("status pill has invalid size")
+        }
+
+        if !SettingsStore.availableSoundNames.contains("Glass") {
+            failures.append("Glass sound is not available")
+        }
+
+        if failures.isEmpty {
+            print("SELF-TEST OK")
+            print("popover: shown")
+            print("panel: \(Int(controller.debugPopoverSize.width))x\(Int(controller.debugPopoverSize.height))")
+            print("timer: \(model.pomodoro.timeText)")
+            print("pill: \(Int(pill.size.width))x\(Int(pill.size.height))")
+            exit(0)
+        } else {
+            print("SELF-TEST FAILED")
+            for failure in failures {
+                print(" - \(failure)")
+            }
+            exit(1)
+        }
+    }
+
+    private func checkSettings(_ settings: SettingsStore, defaults: UserDefaults) {
+        if settings.focusPresets != SettingsStore.defaultPresets {
+            failures.append("unexpected default presets: \(settings.focusPresets)")
+        }
+        if settings.completionSound != SettingsStore.defaultSoundName {
+            failures.append("unexpected default sound: \(settings.completionSound)")
+        }
+
+        settings.focusPresets = [4, 8, 12]
+        let reloaded = SettingsStore(defaults: defaults)
+        if reloaded.focusPresets != [4, 8, 12] {
+            failures.append("presets did not persist: \(reloaded.focusPresets)")
+        }
+
+        settings.completionSound = "Ping"
+        let reloadedSound = SettingsStore(defaults: defaults)
+        if reloadedSound.completionSound != "Ping" {
+            failures.append("sound did not persist: \(reloadedSound.completionSound)")
+        }
+        settings.completionSound = SettingsStore.defaultSoundName
+        settings.focusPresets = SettingsStore.defaultPresets
+
+        settings.appearance = .dark
+        if NSApp.appearance?.name != .darkAqua {
+            failures.append("dark appearance was not applied")
+        }
+        settings.appearance = .light
+        if NSApp.appearance?.name != .aqua {
+            failures.append("light appearance was not applied")
+        }
+        settings.appearance = .system
+        if NSApp.appearance != nil {
+            failures.append("system appearance was not restored")
+        }
+    }
+
+    private func checkPanelSizing(_ model: AppModel, controller: StatusItemController) {
+        let expected = NSSize(
+            width: PanelMetrics.width,
+            height: PanelMetrics.panelHeight(for: model)
+        )
+        if abs(controller.debugPopoverSize.width - expected.width) > 1
+            || abs(controller.debugPopoverSize.height - expected.height) > 1 {
+            failures.append(
+                "panel size \(controller.debugPopoverSize) does not match \(expected)"
+            )
+        }
+
+        model.usb.devices = []
+        RunLoop.main.run(until: Date().addingTimeInterval(0.8))
+        let emptyHeight = PanelMetrics.panelHeight(for: model)
+        if abs(controller.debugPopoverSize.height - emptyHeight) > 1 {
+            failures.append("panel did not shrink without devices")
+        }
+        if let frame = controller.debugPopoverWindowFrame {
+            let chrome = frame.width - PanelMetrics.width
+            if abs(frame.height - chrome - emptyHeight) > 2 {
+                failures.append("popover window did not resize: \(frame.size)")
+            }
+        }
+
+        model.usb.devices = [USBDevice.mock[1]]
+        model.toggleExpansion("hub")
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        let expandedHeight = PanelMetrics.panelHeight(for: model)
+        if abs(controller.debugPopoverSize.height - expandedHeight) > 1 {
+            failures.append("panel did not grow for an expanded hub")
+        }
+        if let frame = controller.debugPopoverWindowFrame {
+            let chrome = frame.width - PanelMetrics.width
+            if abs(frame.height - chrome - expandedHeight) > 2 {
+                failures.append("popover window did not grow: \(frame.size)")
+            }
+        }
+        model.toggleExpansion("hub")
+        model.usb.devices = []
+    }
+
+    private func checkDurationRange(_ model: AppModel) {
+        let engine = model.pomodoro
+        engine.setDuration(minutes: 0)
+        if engine.focusMinutes != 1 || engine.timeText != "01:00" {
+            failures.append("duration lower bound is wrong: \(engine.timeText)")
+        }
+        engine.setDuration(minutes: 500)
+        if engine.focusMinutes != 120 || engine.timeText != "2:00:00" {
+            failures.append("duration upper bound is wrong: \(engine.timeText)")
+        }
+        engine.setDuration(minutes: 5)
+    }
+
+    private func checkTimer(_ model: AppModel, controller: StatusItemController) {
         model.pomodoro.setDuration(minutes: 5)
         if model.pomodoro.timeText != "05:00" {
             failures.append("unexpected duration: \(model.pomodoro.timeText)")
@@ -53,6 +195,13 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
             failures.append("timer did not tick")
         }
 
+        let positioning = controller.debugPositioningRect
+        let buttonBounds = controller.debugButtonBounds
+        if abs(positioning.width - buttonBounds.width) > 0.5
+            || abs(positioning.height - buttonBounds.height) > 0.5 {
+            failures.append("popover did not follow the status item")
+        }
+
         model.pomodoro.pause()
         let pausedRemaining = model.pomodoro.remaining
         RunLoop.main.run(until: Date().addingTimeInterval(0.6))
@@ -65,7 +214,9 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
         if model.pomodoro.timeText != "05:00" {
             failures.append("reset failed: \(model.pomodoro.timeText)")
         }
+    }
 
+    private func checkAwake(_ model: AppModel) {
         model.awake.setDuration(1)
         if !model.awake.debugAssertionActive {
             failures.append("awake assertion not acquired")
@@ -84,7 +235,9 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
             failures.append("pausing focus did not release awake assertion")
         }
         model.pomodoro.reset()
+    }
 
+    private func checkPhaseFinish(_ model: AppModel) {
         var finishedPhases: [PomodoroEngine.Phase] = []
         model.onPhaseFinished = { finishedPhases.append($0) }
         model.pomodoro.setDuration(minutes: 5)
@@ -98,38 +251,5 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
             failures.append("focus did not roll into break")
         }
         model.pomodoro.reset()
-
-        let hotKey = HotKeyManager {}
-        if !hotKey.isRegistered {
-            failures.append("hotkey could not be registered")
-        }
-        _ = hotKey
-
-        let pill = StatusPill.image(
-            text: model.pomodoro.timeText,
-            dimmed: false,
-            appearance: NSAppearance(named: .aqua) ?? NSApp.effectiveAppearance
-        )
-        if pill.size.width < 30 || pill.size.height < 10 {
-            failures.append("status pill has invalid size")
-        }
-
-        if NSSound(named: NSSound.Name("Glass")) == nil {
-            failures.append("chime sound is not available")
-        }
-
-        if failures.isEmpty {
-            print("SELF-TEST OK")
-            print("popover: shown")
-            print("timer: \(model.pomodoro.timeText)")
-            print("pill: \(Int(pill.size.width))x\(Int(pill.size.height))")
-            exit(0)
-        } else {
-            print("SELF-TEST FAILED")
-            for failure in failures {
-                print(" - \(failure)")
-            }
-            exit(1)
-        }
     }
 }

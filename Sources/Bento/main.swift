@@ -30,7 +30,9 @@ if CommandLine.arguments.contains("--self-test") {
         let delegate = SelfTestDelegate()
         application.delegate = delegate
         application.setActivationPolicy(.accessory)
-        application.run()
+        withExtendedLifetime(delegate) {
+            application.run()
+        }
     }
     exit(0)
 }
@@ -92,5 +94,7 @@ MainActor.assumeIsolated {
     let delegate = AppDelegate()
     application.delegate = delegate
     application.setActivationPolicy(.accessory)
-    application.run()
+    withExtendedLifetime(delegate) {
+        application.run()
+    }
 }

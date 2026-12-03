@@ -43,7 +43,7 @@ struct TickStrip: View {
                     .onChanged { value in
                         guard isInteractive else { return }
                         let fraction = min(max(value.location.x / max(proxy.size.width, 1), 0), 1)
-                        let minutes = Int((5 + fraction * 115).rounded())
+                        let minutes = Int((1 + fraction * 119).rounded())
                         guard minutes != scrub.lastMinute else { return }
                         scrub.lastMinute = minutes
                         NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)

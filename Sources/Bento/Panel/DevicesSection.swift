@@ -10,53 +10,65 @@ struct DevicesSection: View {
             if model.usb.devices.isEmpty {
                 emptyState
             } else {
-                ScrollView(.vertical) {
-                    VStack(spacing: 0) {
-                        ForEach(Array(model.usb.devices.enumerated()), id: \.element.id) { index, device in
-                            if index > 0 {
-                                Hairline()
-                                    .padding(.leading, 42)
-                            }
-                            DeviceNode(device: device, depth: 0, model: model)
-                        }
-                    }
-                    .padding(.vertical, 6)
-                }
-                .scrollIndicators(.never)
-                .frame(maxHeight: 214)
-                .background(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(Palette.card)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .stroke(Palette.hairline, lineWidth: 0.5)
-                )
+                deviceList
             }
         }
     }
 
-    private var emptyState: some View {
-        VStack(spacing: 5) {
-            Image(systemName: "cable.connector")
-                .font(.system(size: 15, weight: .regular))
-                .foregroundStyle(Palette.secondary)
-            Text("No USB devices")
-                .font(Typo.small)
-                .foregroundStyle(Palette.secondary)
-            Text("Connect one and it appears here")
-                .font(Typo.caption)
-                .foregroundStyle(Palette.secondary.opacity(0.75))
+    private var deviceList: some View {
+        let height = PanelMetrics.deviceListHeight(for: model)
+        let scrolls = PanelMetrics.devicesNeedScrolling(model)
+
+        return Group {
+            if scrolls {
+                ScrollView(.vertical) {
+                    rows
+                }
+                .scrollIndicators(.never)
+                .frame(height: height)
+            } else {
+                rows
+                    .frame(height: height, alignment: .top)
+            }
         }
         .frame(maxWidth: .infinity)
-        .frame(height: 88)
         .background(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .stroke(
-                    Palette.hairline,
-                    style: StrokeStyle(lineWidth: 0.5, dash: [4, 4])
-                )
+                .fill(Palette.card)
         )
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .stroke(Palette.hairline, lineWidth: 0.5)
+        )
+    }
+
+    private var rows: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(model.usb.devices.enumerated()), id: \.element.id) { index, device in
+                if index > 0 {
+                    Hairline()
+                        .padding(.leading, 42)
+                }
+                DeviceNode(device: device, depth: 0, model: model)
+            }
+        }
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity)
+    }
+
+    private var emptyState: some View {
+        Text("No USB devices connected")
+            .font(Typo.small)
+            .foregroundStyle(Palette.secondary)
+            .frame(maxWidth: .infinity)
+            .frame(height: PanelMetrics.emptyStateHeight)
+            .background(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .stroke(
+                        Palette.hairline,
+                        style: StrokeStyle(lineWidth: 0.5, dash: [4, 4])
+                    )
+            )
     }
 }
 

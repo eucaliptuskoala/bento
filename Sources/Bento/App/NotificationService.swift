@@ -7,6 +7,7 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
 
     private var isPrepared = false
     private var didRequestAuthorization = false
+    private var activeSound: NSSound?
 
     private var isBundledApp: Bool {
         Bundle.main.bundleURL.pathExtension == "app"
@@ -39,8 +40,11 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
         UNUserNotificationCenter.current().add(request)
     }
 
-    func playChime() {
-        guard let sound = NSSound(named: NSSound.Name("Glass")) else { return }
+    func playChime(soundName: String = "Glass") {
+        let sound = NSSound(named: NSSound.Name(soundName))
+            ?? NSSound(named: NSSound.Name("Glass"))
+        guard let sound else { return }
+        activeSound = sound
         sound.volume = 0.45
         sound.play()
     }

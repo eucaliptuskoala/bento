@@ -4,13 +4,16 @@ One quiet menu bar app for focus, sleep and USB.
 
 ![Bento panel](docs/panel-light.png)
 
-Bento merges three small utilities into a single 360×560 panel:
+Bento merges three small utilities into a single compact panel:
 
-- **Focus** — a deadline-based Pomodoro with a scrubbable tick strip, presets and cycle dots.
+- **Focus** — a deadline-based Pomodoro with a scrubbable 1–120 minute tick strip,
+  configurable presets and cycle dots.
 - **Awake** — a real `IOPMAssertion` that keeps the Mac awake, manually or for the duration of a focus session.
 - **Devices** — live IOKit USB enumeration with hubs, speeds, serial numbers and port details.
 
-The visual language is paper and ink: warm neutrals, hairline rules, ultralight timer digits and one persimmon accent.
+The panel starts at 344×392 when no USB devices are connected, grows with the device list
+up to 344×518 and then scrolls. The visual language is paper and ink: warm neutrals,
+hairline rules, ultralight timer digits and one persimmon accent.
 
 ## Requirements
 
@@ -38,12 +41,20 @@ open build/Bento.app
 
 - Click the bento mark in the menu bar to open the panel.
 - `⌃⌥Space` starts or pauses the focus timer from anywhere.
-- While a focus session runs, the menu bar shows a black capsule with the remaining time.
-  When it ends, Bento plays a soft chime and opens the panel for the break. It also tries to
-  post a system notification; macOS may deny notification permission to ad-hoc builds.
+- The focus timer runs from 1 to 120 minutes. Scrub the tick strip, use the `⋯` menu or
+  pick one of the three presets. Presets default to 5/10/15 minutes; a new session still
+  starts at 25 minutes.
+- While a focus session runs, the menu bar shows a capsule with the remaining time.
+  When it ends, Bento plays the selected chime and opens the panel for the break. It also
+  tries to post a system notification; macOS may deny notification permission to ad-hoc builds.
 - Starting a focus session automatically holds a sleep assertion. The AWAKE section shows
   `Focus session` while that is the reason the Mac stays awake.
 - Manual awake durations (`15m`, `30m`, `1h`, `∞`) are independent of the focus timer.
+- Open **settings** in the panel footer (or right-click the menu bar icon → Settings…) to
+  choose System/Light/Dark appearance, edit the three focus presets and pick the completion
+  sound. Sound choices are the built-in macOS sounds; Glass is the default.
+- The panel closes when you switch Spaces and stays attached to the menu bar icon when the
+  icon changes between the bento mark and the timer capsule.
 
 ## Preview without launching
 
@@ -52,16 +63,19 @@ swift build
 .build/debug/Bento --render-panel build/preview
 ```
 
-Writes 2× PNGs for the light, dark and empty states plus the menu bar pill and icon.
-The app icon can be regenerated with `bash scripts/make-icon.sh`.
+Writes 2× PNGs for the light, dark and empty panel states, the settings window, the menu
+bar pill and icon. The app icon can be regenerated with `bash scripts/make-icon.sh`.
 
 ## Self-test and diagnostics
 
 ```sh
-.build/debug/Bento --self-test      # popover, timer, pause/reset, assertion, hotkey, pill
+.build/debug/Bento --self-test      # popover, sizing, timer, settings, assertion, hotkey, pill
 .build/debug/Bento --usb-dump       # print the live USB tree
 .build/debug/Bento --hold-awake 30  # hold an assertion, then release
 ```
+
+The self-test covers the 1–120 minute clamp, settings persistence, appearance switching,
+adaptive panel height and the actual popover window resize.
 
 Check the assertion externally with `pmset -g assertions | grep -i bento`.
 
@@ -74,7 +88,7 @@ and `BENTO_SHOW_PANEL_ON_LAUNCH=1` (or pass `--show-panel`) to open the panel on
 bash scripts/package.sh
 ```
 
-This builds a release bundle and zips `build/dist/Bento-0.1.0.zip`. Send that file.
+This builds a release bundle and zips `build/dist/Bento-0.2.0.zip`. Send that file.
 Because the app is ad-hoc signed and not notarized, the first launch is blocked by
 Gatekeeper. On macOS 15+ right-click → Open no longer bypasses this; the friend must:
 
@@ -91,12 +105,17 @@ open /Applications/Bento.app
 
 ## Status
 
-- Focus, sleep assertion, hotkey, chime, auto-show, menu bar capsule — working.
+- Focus (1–120 min, presets, scrub, pause/reset/skip), sleep assertion, hotkey, chime,
+  auto-show and the menu bar capsule — working.
+- Settings window (appearance, presets, completion sound) — working and persisted in
+  `UserDefaults`.
+- Adaptive panel height, compact USB empty state, Space-change dismissal and status icon
+  anchoring — working.
 - System notifications are wired, but macOS may deny the permission for an ad-hoc signed build;
   the chime and auto-opened panel always work.
 - USB enumeration, hub tree and details — implemented; verified structurally, needs a real
   device plugged in for an end-to-end check on this Mac.
-- USB eject, connection history, settings, launch at login and closed-lid sleep are not in v1.
+- Launch at login, USB eject/history, break-length setting and closed-lid sleep are not in v0.2.
 
 ## Roadmap
 
@@ -105,4 +124,5 @@ open /Applications/Bento.app
 2. Sounds, notifications, menu bar capsule, auto-show. ✅
 3. IOPMAssertion, focus integration. ✅
 4. IOKit USB enumeration, live updates, details. ✅
-5. Settings, launch at login, USB eject/history. ⏳
+5. Settings, adaptive panel, compact empty state, popover fixes. ✅
+6. Launch at login, USB eject/history. ⏳

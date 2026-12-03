@@ -5,6 +5,7 @@ import Observation
 @Observable
 final class USBModel {
     var devices: [USBDevice]
+    var onDevicesChange: (@MainActor () -> Void)?
 
     private var pollTask: Task<Void, Never>?
 
@@ -38,6 +39,7 @@ final class USBModel {
         let snapshot = USBEnumerator.snapshot()
         guard snapshot != devices else { return }
         devices = snapshot
+        onDevicesChange?()
     }
 
     private func startPolling() {
