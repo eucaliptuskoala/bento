@@ -1,0 +1,83 @@
+import Foundation
+
+struct USBDevice: Identifiable, Equatable {
+    struct Detail: Identifiable, Equatable {
+        let label: String
+        let value: String
+        var id: String { label }
+    }
+
+    let id: String
+    var name: String
+    var subtitle: String
+    var symbol: String
+    var badge: String?
+    var isHub: Bool = false
+    var children: [USBDevice] = []
+    var details: [Detail] = []
+
+    var isExpandable: Bool {
+        !children.isEmpty || !details.isEmpty
+    }
+}
+
+extension USBDevice {
+    static let mock: [USBDevice] = [
+        USBDevice(
+            id: "keyboard",
+            name: "MX Keys",
+            subtitle: "Keyboard",
+            symbol: "keyboard",
+            badge: "USB 2 · 480M",
+            details: [
+                .init(label: "Vendor", value: "Logitech"),
+                .init(label: "IDs", value: "0x046D : 0xC548"),
+                .init(label: "Serial", value: "A1B2C3D4"),
+                .init(label: "Location", value: "0x03100000")
+            ]
+        ),
+        USBDevice(
+            id: "hub",
+            name: "USB-C Hub",
+            subtitle: "Hub · 4 ports",
+            symbol: "square.grid.2x2",
+            badge: "USB 3 · 5G",
+            isHub: true,
+            children: [
+                USBDevice(
+                    id: "ssd",
+                    name: "Portable SSD",
+                    subtitle: "Storage",
+                    symbol: "externaldrive",
+                    badge: "USB 3 · 5G",
+                    details: [
+                        .init(label: "Vendor", value: "Samsung"),
+                        .init(label: "IDs", value: "0x04E8 : 0x61F5"),
+                        .init(label: "Serial", value: "S5YLNF0R"),
+                        .init(label: "Location", value: "0x03200000")
+                    ]
+                ),
+                USBDevice(
+                    id: "ethernet",
+                    name: "Ethernet",
+                    subtitle: "Network",
+                    symbol: "network",
+                    badge: "USB 3 · 5G"
+                )
+            ]
+        ),
+        USBDevice(
+            id: "audio",
+            name: "Scarlett 2i2",
+            subtitle: "Audio",
+            symbol: "waveform",
+            badge: "USB 2 · 480M",
+            details: [
+                .init(label: "Vendor", value: "Focusrite"),
+                .init(label: "IDs", value: "0x1235 : 0x8210"),
+                .init(label: "Serial", value: "F2A9C1"),
+                .init(label: "Location", value: "0x03300000")
+            ]
+        )
+    ]
+}

@@ -1,0 +1,31 @@
+import AppKit
+import SwiftUI
+
+enum Palette {
+    static let paper = dynamic(light: 0xF7F5EF, dark: 0x171614)
+    static let ink = dynamic(light: 0x1D1B18, dark: 0xF3F0E9)
+    static let secondary = dynamic(light: 0x7C766B, dark: 0x9A9388)
+    static let hairline = dynamic(light: 0xE4DFD4, dark: 0x2B2925)
+    static let card = dynamic(light: 0xFFFFFF, dark: 0x1E1D1B)
+    static let selection = dynamic(light: 0xEFEAE0, dark: 0x242220)
+    static let persimmon = dynamic(light: 0xC24A25, dark: 0xFF7A4D)
+    static let matcha = dynamic(light: 0x4F6F4A, dark: 0x93B78C)
+
+    private static func dynamic(light: UInt32, dark: UInt32) -> Color {
+        Color(nsColor: NSColor(name: nil) { appearance in
+            let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            return NSColor(rgb: isDark ? dark : light)
+        })
+    }
+}
+
+private extension NSColor {
+    convenience init(rgb: UInt32) {
+        self.init(
+            srgbRed: CGFloat((rgb >> 16) & 0xFF) / 255,
+            green: CGFloat((rgb >> 8) & 0xFF) / 255,
+            blue: CGFloat(rgb & 0xFF) / 255,
+            alpha: 1
+        )
+    }
+}

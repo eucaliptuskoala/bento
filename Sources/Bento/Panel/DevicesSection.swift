@@ -1,0 +1,156 @@
+import SwiftUI
+
+struct DevicesSection: View {
+    let model: AppModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SectionHeader("DEVICES", trailing: model.usb.summary)
+
+            if model.usb.devices.isEmpty {
+                emptyState
+            } else {
+                ScrollView(.vertical) {
+                    VStack(spacing: 0) {
+                        ForEach(Array(model.usb.devices.enumerated()), id: \.element.id) { index, device in
+                            if index > 0 {
+                                Hairline()
+                                    .padding(.leading, 42)
+                            }
+                            DeviceNode(device: device, depth: 0, model: model)
+                        }
+                    }
+                    .padding(.vertical, 6)
+                }
+                .scrollIndicators(.never)
+                .frame(maxHeight: 214)
+                .background(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(Palette.card)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .stroke(Palette.hairline, lineWidth: 0.5)
+                )
+            }
+        }
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 5) {
+            Image(systemName: "cable.connector")
+                .font(.system(size: 15, weight: .regular))
+                .foregroundStyle(Palette.secondary)
+            Text("No USB devices")
+                .font(Typo.small)
+                .foregroundStyle(Palette.secondary)
+            Text("Connect one and it appears here")
+                .font(Typo.caption)
+                .foregroundStyle(Palette.secondary.opacity(0.75))
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 88)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .stroke(
+                    Palette.hairline,
+                    style: StrokeStyle(lineWidth: 0.5, dash: [4, 4])
+                )
+        )
+    }
+}
+
+private struct DeviceNode: View {
+    let device: USBDevice
+    let depth: Int
+    let model: AppModel
+
+    @StateObject private var hover = HoverState()
+
+    private var isExpanded: Bool {
+        model.isExpanded(device.id)
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            row
+            if isExpanded {
+                if !device.children.isEmpty {
+                    ForEach(device.children) { child in
+                        DeviceNode(device: child, depth: depth + 1, model: model)
+                    }
+                }
+                if !device.details.isEmpty {
+                    details
+                }
+            }
+        }
+    }
+
+    private var row: some View {
+        HStack(spacing: 10) {
+            IconTile(symbol: device.symbol)
+
+            VStack(alignment: .leading, spacing: 1) {
+                Text(device.name)
+                    .font(Typo.body)
+                    .foregroundStyle(Palette.ink)
+                    .lineLimit(1)
+                Text(device.subtitle)
+                    .font(Typo.caption)
+                    .foregroundStyle(Palette.secondary)
+                    .lineLimit(1)
+            }
+
+            Spacer(minLength: 6)
+
+            if let badge = device.badge {
+                Badge(text: badge)
+            }
+
+            if device.isExpandable {
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(Palette.secondary)
+                    .rotationEffect(.degrees(isExpanded ? 180 : 0))
+                    .frame(width: 12)
+            }
+        }
+        .padding(.leading, 10 + CGFloat(depth) * 22)
+        .padding(.trailing, 10)
+        .frame(height: 38)
+        .contentShape(Rectangle())
+        .background(
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .fill(hover.isHovering && device.isExpandable ? Palette.selection.opacity(0.6) : Color.clear)
+        )
+        .onHover { hover.isHovering = $0 }
+        .onTapGesture {
+            guard device.isExpandable else { return }
+            withAnimation(.snappy(duration: 0.2)) {
+                model.toggleExpansion(device.id)
+            }
+        }
+    }
+
+    private var details: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            ForEach(device.details) { detail in
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(detail.label)
+                        .font(Typo.caption)
+                        .foregroundStyle(Palette.secondary)
+                        .frame(width: 58, alignment: .leading)
+                    Text(detail.value)
+                        .font(Typo.monoSmall)
+                        .foregroundStyle(Palette.ink.opacity(0.8))
+                        .textSelection(.enabled)
+                        .lineLimit(1)
+                }
+            }
+        }
+        .padding(.leading, 42 + CGFloat(depth) * 22)
+        .padding(.trailing, 10)
+        .padding(.bottom, 8)
+    }
+}

@@ -1,0 +1,100 @@
+import SwiftUI
+
+struct FocusSection: View {
+    let engine: PomodoroEngine
+
+    private var isActive: Bool {
+        engine.isRunning || engine.isPaused
+    }
+
+    private var primaryTitle: String {
+        if engine.isRunning { return "pause" }
+        if engine.isPaused { return "resume" }
+        return "start"
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SectionHeader(engine.phase == .focus ? "FOCUS" : "BREAK")
+
+            TickStrip(progress: engine.elapsedFraction, isInteractive: !isActive) { minutes in
+                engine.setDuration(minutes: minutes)
+            }
+
+            HStack(spacing: 18) {
+                if isActive {
+                    ActionText(title: "cancel", color: Palette.secondary) {
+                        engine.reset()
+                    }
+                    ActionText(title: "restart", color: Palette.secondary) {
+                        engine.restartPhase()
+                    }
+                    Spacer()
+                    phaseMenu
+                } else {
+                    ForEach([15, 25, 50], id: \.self) { minutes in
+                        ActionText(
+                            title: "\(minutes)m",
+                            color: engine.focusMinutes == minutes ? Palette.ink : Palette.secondary
+                        ) {
+                            engine.setDuration(minutes: minutes)
+                        }
+                    }
+                    Spacer()
+                    phaseMenu
+                }
+            }
+            .frame(height: 20)
+
+            HStack(alignment: .bottom, spacing: 10) {
+                ActionText(title: primaryTitle, color: Palette.persimmon) {
+                    engine.toggle()
+                }
+                .padding(.bottom, 7)
+
+                Spacer()
+
+                VStack(alignment: .trailing, spacing: 6) {
+                    Text(engine.timeText)
+                        .font(Typo.timer)
+                        .monospacedDigit()
+                        .tracking(-0.8)
+                        .foregroundStyle(engine.isPaused ? Palette.ink.opacity(0.65) : Palette.ink)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+
+                    CycleDots(completed: engine.cyclesCompleted % 4)
+                        .padding(.trailing, 1)
+                }
+            }
+        }
+    }
+
+    private var phaseMenu: some View {
+        Menu {
+            if isActive {
+                Button("Skip phase") {
+                    engine.skipPhase()
+                }
+                Button("Reset cycles") {
+                    engine.resetCycles()
+                }
+            } else {
+                ForEach([5, 10, 45, 60, 90, 120], id: \.self) { minutes in
+                    Button("\(minutes) minutes") {
+                        engine.setDuration(minutes: minutes)
+                    }
+                }
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Palette.secondary)
+                .frame(width: 20, height: 20)
+                .contentShape(Rectangle())
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+    }
+}
