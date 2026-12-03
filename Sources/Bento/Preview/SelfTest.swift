@@ -52,6 +52,7 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
         checkTimer(model, controller: controller)
         checkAwake(model)
         checkPhaseFinish(model)
+        checkSettingsWindow(model.settings)
 
         let hotKey = HotKeyManager {}
         if !hotKey.isRegistered {
@@ -74,7 +75,7 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
 
         if failures.isEmpty {
             print("SELF-TEST OK")
-            print("popover: shown")
+            print("popover: \(controller.debugIsPopoverShown ? "shown" : "closed")")
             print("panel: \(Int(controller.debugPopoverSize.width))x\(Int(controller.debugPopoverSize.height))")
             print("timer: \(model.pomodoro.timeText)")
             print("pill: \(Int(pill.size.width))x\(Int(pill.size.height))")
@@ -202,6 +203,13 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
             failures.append("popover did not follow the status item")
         }
 
+        let heldIconWidth = controller.debugStatusImageWidth
+        controller.debugClosePopover()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.9))
+        if controller.debugStatusImageWidth <= heldIconWidth + 2 {
+            failures.append("status icon did not switch to the timer pill after closing")
+        }
+
         model.pomodoro.pause()
         let pausedRemaining = model.pomodoro.remaining
         RunLoop.main.run(until: Date().addingTimeInterval(0.6))
@@ -251,5 +259,24 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
             failures.append("focus did not roll into break")
         }
         model.pomodoro.reset()
+    }
+
+    private func checkSettingsWindow(_ settings: SettingsStore) {
+        let controller = SettingsWindowController(settings: settings)
+        controller.present()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+
+        if controller.window?.isVisible != true {
+            failures.append("settings window did not open")
+        }
+        if let size = controller.window?.contentView?.frame.size {
+            if abs(size.width - 344) > 1 || abs(size.height - 368) > 1 {
+                failures.append("unexpected settings window size: \(size)")
+            }
+        } else {
+            failures.append("settings window has no content view")
+        }
+
+        controller.window?.close()
     }
 }

@@ -191,6 +191,14 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         statusItem.button?.bounds ?? .zero
     }
 
+    var debugStatusImageWidth: CGFloat {
+        statusItem.button?.image?.size.width ?? 0
+    }
+
+    func debugClosePopover() {
+        popover.performClose(nil)
+    }
+
     private func showContextMenu() {
         let menu = NSMenu()
         let settingsItem = menu.addItem(
