@@ -2,16 +2,48 @@ import AppKit
 import SwiftUI
 
 @MainActor
+final class PaneState: ObservableObject {
+    enum Pane: Equatable {
+        case panel
+        case settings
+    }
+
+    @Published var pane: Pane = .panel
+}
+
+struct PaneHostView: View {
+    let model: AppModel
+    @ObservedObject var settings: SettingsStore
+    @ObservedObject var paneState: PaneState
+    let onOpenSettings: () -> Void
+    let onCloseSettings: () -> Void
+
+    var body: some View {
+        Group {
+            switch paneState.pane {
+            case .panel:
+                PanelView(model: model, onOpenSettings: onOpenSettings)
+            case .settings:
+                SettingsPaneView(settings: settings, onBack: onCloseSettings)
+            }
+        }
+        // Palette and Typography are global statics, so rebuild the subtree
+        // whenever the visual style can change.
+        .id(settings.appearance)
+    }
+}
+
+@MainActor
 final class StatusItemController: NSObject, NSPopoverDelegate {
     private let model: AppModel
     private let statusItem: NSStatusItem
     private let popover = NSPopover()
     private let stablePopover: Bool
     private let animatesPopover: Bool
+    private let paneState = PaneState()
 
     private var refreshTask: Task<Void, Never>?
     private var lastKey: String?
-    private var settingsWindowController: SettingsWindowController?
 
     init(model: AppModel, stablePopover: Bool = false, animatesPopover: Bool = true) {
         self.model = model
@@ -51,10 +83,18 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         refresh(force: true)
     }
 
-    private func makePanelHostingController() -> NSHostingController<PanelView> {
-        let root = PanelView(model: model, onOpenSettings: { [weak self] in
-            self?.openSettings()
-        })
+    private func makePanelHostingController() -> NSHostingController<PaneHostView> {
+        let root = PaneHostView(
+            model: model,
+            settings: model.settings,
+            paneState: paneState,
+            onOpenSettings: { [weak self] in
+                self?.showSettings()
+            },
+            onCloseSettings: { [weak self] in
+                self?.showPanel()
+            }
+        )
         let hosting = NSHostingController(rootView: root)
         hosting.view.frame = NSRect(origin: .zero, size: currentContentSize)
         hosting.view.appearance = NSApp.appearance
@@ -62,21 +102,10 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     }
 
     private func rebuildPanelContent() {
-        if popover.isShown {
-            if let hosting = popover.contentViewController {
-                hosting.view.appearance = NSApp.appearance
-                hosting.view.needsLayout = true
-                hosting.view.needsDisplay = true
-                hosting.view.window?.contentView?.needsDisplay = true
-            }
-            return
-        }
-        replacePanelContent()
-    }
-
-    private func replacePanelContent() {
-        popover.contentViewController = makePanelHostingController()
-        popover.contentSize = currentContentSize
+        popover.contentViewController?.view.appearance = NSApp.appearance
+        popover.contentViewController?.view.needsDisplay = true
+        popover.contentViewController?.view.window?.contentView?.needsDisplay = true
+        syncContentSize()
     }
 
     private func observeSpaces() {
@@ -93,6 +122,8 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     }
 
     func popoverDidClose(_ notification: Notification) {
+        paneState.pane = .panel
+        syncContentSize()
         refresh(force: false)
     }
 
@@ -142,10 +173,18 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     }
 
     private var currentContentSize: NSSize {
-        NSSize(
-            width: PanelMetrics.width,
-            height: PanelMetrics.panelHeight(for: model)
-        )
+        switch paneState.pane {
+        case .panel:
+            return NSSize(
+                width: PanelMetrics.width,
+                height: PanelMetrics.panelHeight(for: model)
+            )
+        case .settings:
+            return NSSize(
+                width: PanelMetrics.width,
+                height: PanelMetrics.settingsHeight
+            )
+        }
     }
 
     private func syncContentSize() {
@@ -164,7 +203,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             return
         }
         if popover.isShown {
-            popover.performClose(nil)
+            popover.close()
         } else {
             show()
         }
@@ -180,18 +219,25 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         popover.contentViewController?.view.window?.makeKey()
     }
 
-    private func openSettings() {
-        if popover.isShown {
-            popover.close()
+    func showSettings() {
+        paneState.pane = .settings
+        syncContentSize()
+        if !popover.isShown {
+            show()
         }
-        if settingsWindowController == nil {
-            settingsWindowController = SettingsWindowController(settings: model.settings)
-        }
-        settingsWindowController?.present()
+    }
+
+    func showPanel() {
+        paneState.pane = .panel
+        syncContentSize()
     }
 
     var debugIsPopoverShown: Bool {
         popover.isShown
+    }
+
+    var debugIsSettingsPane: Bool {
+        paneState.pane == .settings
     }
 
     var debugHasStatusButton: Bool {
@@ -257,6 +303,9 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     }
 
     @objc private func openSettingsFromMenu() {
-        openSettings()
+        // Let menu tracking finish before presenting the popover.
+        DispatchQueue.main.async { [weak self] in
+            self?.showSettings()
+        }
     }
 }

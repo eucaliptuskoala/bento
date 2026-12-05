@@ -3,6 +3,7 @@ import Combine
 import Foundation
 
 enum AppearanceMode: String, CaseIterable, Identifiable {
+    case native
     case system
     case light
     case dark
@@ -11,6 +12,7 @@ enum AppearanceMode: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
+        case .native: return "macOS"
         case .system: return "System"
         case .light: return "Light"
         case .dark: return "Dark"
@@ -55,6 +57,9 @@ final class SettingsStore: ObservableObject {
         }
     }
 
+    /// Selected preset slot in the settings pane. Transient, never persisted.
+    @Published var activePresetSlot = 0
+
     private enum Keys {
         static let appearance = "Bento.appearance"
         static let focusPresets = "Bento.focusPresets"
@@ -82,8 +87,10 @@ final class SettingsStore: ObservableObject {
     }
 
     func applyAppearance() {
+        Theme.style = appearance == .native ? .native : .bento
+
         switch appearance {
-        case .system:
+        case .native, .system:
             NSApplication.shared.appearance = nil
         case .light:
             NSApplication.shared.appearance = NSAppearance(named: .aqua)

@@ -11,17 +11,32 @@ func renderPanelPreviews(to directory: String) {
     render(
         AppModel.preview(.idle),
         scheme: .light,
+        style: .bento,
         to: directoryURL.appendingPathComponent("panel-light.png")
     )
     render(
         AppModel.preview(.running),
         scheme: .dark,
+        style: .bento,
         to: directoryURL.appendingPathComponent("panel-dark.png")
     )
     render(
         AppModel.preview(.empty),
         scheme: .light,
+        style: .bento,
         to: directoryURL.appendingPathComponent("panel-empty.png")
+    )
+    render(
+        AppModel.preview(.idle),
+        scheme: .light,
+        style: .native,
+        to: directoryURL.appendingPathComponent("panel-native.png")
+    )
+    render(
+        AppModel.preview(.running),
+        scheme: .dark,
+        style: .native,
+        to: directoryURL.appendingPathComponent("panel-native-dark.png")
     )
 
     renderPill(scheme: .light, to: directoryURL.appendingPathComponent("pill-light.png"))
@@ -40,17 +55,32 @@ private func renderSettingsPreviews(to directoryURL: URL) {
         settings.completionSound = SettingsStore.defaultSoundName
 
         let appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
-        let view = SettingsView(settings: settings)
+        let view = SettingsPaneView(settings: settings, onBack: {})
             .environment(\.colorScheme, scheme)
         renderView(
             view,
-            size: NSSize(width: 344, height: 368),
+            size: NSSize(width: PanelMetrics.width, height: PanelMetrics.settingsHeight),
             appearance: appearance,
             to: directoryURL.appendingPathComponent(
                 scheme == .dark ? "settings-dark.png" : "settings-light.png"
             )
         )
     }
+
+    let defaults = UserDefaults(suiteName: "Bento.PreviewDefaults") ?? .standard
+    let nativeSettings = SettingsStore(defaults: defaults)
+    nativeSettings.appearance = .native
+    nativeSettings.focusPresets = SettingsStore.defaultPresets
+    nativeSettings.completionSound = SettingsStore.defaultSoundName
+
+    let nativeView = SettingsPaneView(settings: nativeSettings, onBack: {})
+        .environment(\.colorScheme, .light)
+    renderView(
+        nativeView,
+        size: NSSize(width: PanelMetrics.width, height: PanelMetrics.settingsHeight),
+        appearance: NSAppearance(named: .aqua),
+        to: directoryURL.appendingPathComponent("settings-native.png")
+    )
 }
 
 @MainActor
@@ -197,7 +227,13 @@ private func renderPill(scheme: ColorScheme, to url: URL) {
 }
 
 @MainActor
-private func render(_ model: AppModel, scheme: ColorScheme, to url: URL) {
+private func render(
+    _ model: AppModel,
+    scheme: ColorScheme,
+    style: ThemeStyle = .bento,
+    to url: URL
+) {
+    Theme.style = style
     let appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
     NSApp.appearance = appearance
 

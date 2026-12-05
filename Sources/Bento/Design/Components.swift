@@ -28,7 +28,7 @@ struct SectionHeader: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(title)
                 .font(Typo.section)
-                .tracking(1.0)
+                .tracking(Typo.sectionTracking)
                 .foregroundStyle(Palette.secondary)
             Spacer(minLength: 0)
             if let trailing {

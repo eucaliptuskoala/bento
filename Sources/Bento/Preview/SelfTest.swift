@@ -53,7 +53,7 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
         checkTimer(model, controller: controller)
         checkAwake(model)
         checkPhaseFinish(model)
-        checkSettingsWindow(model.settings)
+        checkSettingsPane(model, controller: controller)
 
         let hotKey = HotKeyManager {}
         if !hotKey.isRegistered {
@@ -132,18 +132,35 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
             failures.append("dark appearance was not applied")
         }
 
+        // Switch while the popover is open: the hosting view must re-theme in place.
+        settings.appearance = .light
+        RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+
+        if controller.debugPanelAppearanceName != .aqua {
+            failures.append("panel did not switch to light while open")
+        }
+        if NSApp.appearance?.name != .aqua {
+            failures.append("light appearance was not applied")
+        }
+        if !controller.debugIsPopoverShown {
+            failures.append("panel closed during a live appearance switch")
+        }
+
         controller.debugClosePopover()
         RunLoop.main.run(until: Date().addingTimeInterval(0.3))
-        settings.appearance = .light
+        settings.appearance = .native
         RunLoop.main.run(until: Date().addingTimeInterval(0.2))
         controller.show()
         RunLoop.main.run(until: Date().addingTimeInterval(0.4))
 
-        if controller.debugPanelAppearanceName != .aqua {
-            failures.append("panel did not switch to light appearance")
+        if Theme.style != .native {
+            failures.append("macOS appearance did not switch the theme style")
         }
-        if NSApp.appearance?.name != .aqua {
-            failures.append("light appearance was not applied")
+        if NSApp.appearance != nil {
+            failures.append("macOS appearance did not follow the system")
+        }
+        if !controller.debugIsPopoverShown {
+            failures.append("panel did not reopen in macOS appearance")
         }
 
         controller.debugClosePopover()
@@ -155,6 +172,9 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
 
         if NSApp.appearance != nil {
             failures.append("system appearance was not restored")
+        }
+        if Theme.style != .bento {
+            failures.append("system appearance did not restore the bento theme")
         }
         if !controller.debugIsPopoverShown {
             failures.append("panel did not reopen after restoring system appearance")
@@ -297,22 +317,46 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
         model.pomodoro.reset()
     }
 
-    private func checkSettingsWindow(_ settings: SettingsStore) {
-        let controller = SettingsWindowController(settings: settings)
-        controller.present()
+    private func checkSettingsPane(_ model: AppModel, controller: StatusItemController) {
+        controller.showSettings()
         RunLoop.main.run(until: Date().addingTimeInterval(0.4))
 
-        if controller.window?.isVisible != true {
-            failures.append("settings window did not open")
+        if !controller.debugIsSettingsPane {
+            failures.append("settings pane did not open")
         }
-        if let size = controller.window?.contentView?.frame.size {
-            if abs(size.width - 344) > 1 || abs(size.height - 368) > 1 {
-                failures.append("unexpected settings window size: \(size)")
-            }
-        } else {
-            failures.append("settings window has no content view")
+        if !controller.debugIsPopoverShown {
+            failures.append("settings pane did not appear in the popover")
+        }
+        if abs(controller.debugPopoverSize.height - PanelMetrics.settingsHeight) > 1 {
+            failures.append("unexpected settings pane size: \(controller.debugPopoverSize)")
         }
 
-        controller.window?.close()
+        controller.showPanel()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+
+        if controller.debugIsSettingsPane {
+            failures.append("settings pane did not close")
+        }
+        let panelHeight = PanelMetrics.panelHeight(for: model)
+        if abs(controller.debugPopoverSize.height - panelHeight) > 1 {
+            failures.append(
+                "panel did not return to its size: \(controller.debugPopoverSize)"
+            )
+        }
+
+        // Closing the popover must reset the next presentation to the panel.
+        controller.showSettings()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        controller.debugClosePopover()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        controller.show()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+
+        if controller.debugIsSettingsPane {
+            failures.append("settings pane survived a popover close")
+        }
+        if abs(controller.debugPopoverSize.height - panelHeight) > 1 {
+            failures.append("popover did not reopen on the panel")
+        }
     }
 }
