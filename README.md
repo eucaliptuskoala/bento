@@ -137,3 +137,9 @@ open /Applications/Bento.app
 6. Settings pane, preset slots. ✅
 7. Liquid Glass native theme, native settings controls, icon footer. ✅
 8. Launch at login, USB eject/history. ⏳
+
+## License
+
+Bento is free software under the [GNU General Public License v3.0](LICENSE).
+You can use, study, change and share it. If you distribute a modified version,
+it must stay under the GPL and include its source code.
