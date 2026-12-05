@@ -13,7 +13,16 @@ struct SettingsView: View {
             SectionHeader("APPEARANCE")
             Spacer().frame(height: 10)
 
-            appearanceControl
+            HStack(spacing: 8) {
+                ForEach(AppearanceMode.allCases) { mode in
+                    Chip(
+                        title: mode.title.lowercased(),
+                        isSelected: settings.appearance == mode
+                    ) {
+                        settings.appearance = mode
+                    }
+                }
+            }
 
             Spacer().frame(height: 20)
             Hairline()
@@ -51,7 +60,7 @@ struct SettingsView: View {
             Spacer().frame(height: 10)
 
             HStack(spacing: 12) {
-                soundControl
+                soundMenu
                 ActionText(title: "play", color: Palette.secondary) {
                     NotificationService.shared.playChime(soundName: settings.completionSound)
                 }
@@ -64,47 +73,6 @@ struct SettingsView: View {
                 .padding(.top, 10)
 
             Spacer(minLength: 0)
-        }
-    }
-
-    @ViewBuilder
-    private var appearanceControl: some View {
-        if Theme.style == .native {
-            Picker("Appearance", selection: $settings.appearance) {
-                ForEach(AppearanceMode.allCases) { mode in
-                    Text(mode.title).tag(mode)
-                }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .frame(maxWidth: .infinity)
-        } else {
-            HStack(spacing: 8) {
-                ForEach(AppearanceMode.allCases) { mode in
-                    Chip(
-                        title: mode.title.lowercased(),
-                        isSelected: settings.appearance == mode
-                    ) {
-                        settings.appearance = mode
-                    }
-                }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var soundControl: some View {
-        if Theme.style == .native {
-            Picker("Completion sound", selection: $settings.completionSound) {
-                ForEach(SettingsStore.availableSoundNames, id: \.self) { name in
-                    Text(name).tag(name)
-                }
-            }
-            .pickerStyle(.menu)
-            .labelsHidden()
-            .frame(width: 150)
-        } else {
-            soundMenu
         }
     }
 
@@ -163,23 +131,18 @@ private struct PresetSlot: View {
 
     @StateObject private var hover = HoverState()
 
-    private var isNative: Bool {
-        Theme.style == .native
-    }
-
     private var fill: Color {
         if isSelected {
-            return isNative ? Palette.persimmon.opacity(0.14) : Palette.card
+            return Palette.card
         }
         if hover.isHovering {
             return Palette.selection
         }
-        return isNative ? Palette.card : .clear
+        return .clear
     }
 
     private var border: Color {
-        guard isSelected else { return Palette.hairline }
-        return isNative ? Palette.persimmon : Palette.persimmon.opacity(0.55)
+        isSelected ? Palette.persimmon.opacity(0.55) : Palette.hairline
     }
 
     var body: some View {

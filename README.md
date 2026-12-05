@@ -14,8 +14,8 @@ Bento merges three small utilities into a single compact panel:
 The panel starts at 344×392 when no USB devices are connected, grows with the device list
 up to 344×518 and then scrolls. The default visual language is paper and ink: warm neutrals,
 hairline rules, ultralight timer digits and one persimmon accent. An optional macOS
-appearance drops the paper and lets the popover's Liquid Glass surface show through, with
-system controls in settings.
+appearance drops the paper and lets the popover's Liquid Glass surface show through, while
+keeping Bento's own controls and layout.
 
 ## Requirements
 
@@ -56,9 +56,9 @@ open build/Bento.app
 - Click the gear in the panel footer (or right-click the menu bar icon → Settings…) to
   open settings; the power icon quits. Settings replace the panel inside the same popover
   with a `back` link. Choose the macOS, System, Light or Dark appearance, edit the three
-  focus presets and pick the completion sound. `macOS` uses the native popover glass,
-  system colors, fonts and controls; `System` keeps the paper theme while following the
-  system light/dark scheme. Sound choices are the built-in macOS sounds; Glass is the
+  focus presets and pick the completion sound. `macOS` uses the native popover glass and
+  system colors but keeps Bento's controls; `System` keeps the paper theme while following
+  the system light/dark scheme. Sound choices are the built-in macOS sounds; Glass is the
   default.
 - The panel closes when you switch Spaces and stays attached to the menu bar icon when the
   icon changes between the bento mark and the timer capsule.
@@ -82,9 +82,8 @@ menu bar pill and icon. The app icon can be regenerated with `bash scripts/make-
 ```
 
 The self-test covers the 1–120 minute clamp, settings persistence, live appearance
-switching (including the native macOS theme and its Liquid Glass layer), the settings pane,
-popover geometry across pane changes, adaptive panel height and the actual popover window
-resize.
+switching (including the native glass theme), the settings pane, popover geometry across
+pane changes, adaptive panel height and the actual popover window resize.
 
 Check the assertion externally with `pmset -g assertions | grep -i bento`.
 
@@ -135,7 +134,7 @@ open /Applications/Bento.app
 4. IOKit USB enumeration, live updates, details. ✅
 5. Settings, adaptive panel, compact empty state, popover fixes. ✅
 6. Settings pane, preset slots. ✅
-7. Liquid Glass native theme, native settings controls, icon footer. ✅
+7. Liquid Glass native theme with Bento controls, icon footer. ✅
 8. Launch at login, USB eject/history. ⏳
 
 ## License
