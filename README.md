@@ -41,9 +41,10 @@ open build/Bento.app
 
 - Click the bento mark in the menu bar to open the panel.
 - `⌃⌥Space` starts or pauses the focus timer from anywhere.
-- The focus timer runs from 1 to 120 minutes. Scrub the tick strip, use the `⋯` menu or
-  pick one of the three presets. Presets default to 5/10/15 minutes; a new session still
-  starts at 25 minutes.
+- The focus timer runs from 1 to 120 minutes. Scrub the tick strip or pick one of the
+  three presets. Presets default to 5/10/15 minutes and are edited in settings with the
+  same tick strip; a new session still starts at 25 minutes. During a session the `⋯`
+  menu offers skip phase and reset cycles.
 - While a focus session runs, the menu bar shows a capsule with the remaining time.
   When it ends, Bento plays the selected chime and opens the panel for the break. It also
   tries to post a system notification; macOS may deny notification permission to ad-hoc builds.
@@ -88,7 +89,7 @@ and `BENTO_SHOW_PANEL_ON_LAUNCH=1` (or pass `--show-panel`) to open the panel on
 bash scripts/package.sh
 ```
 
-This builds a release bundle and zips `build/dist/Bento-0.2.0.zip`. Send that file.
+This builds a release bundle and zips `build/dist/Bento-0.2.1.zip`. Send that file.
 Because the app is ad-hoc signed and not notarized, the first launch is blocked by
 Gatekeeper. On macOS 15+ right-click → Open no longer bypasses this; the friend must:
 
@@ -115,7 +116,7 @@ open /Applications/Bento.app
   the chime and auto-opened panel always work.
 - USB enumeration, hub tree and details — implemented; verified structurally, needs a real
   device plugged in for an end-to-end check on this Mac.
-- Launch at login, USB eject/history, break-length setting and closed-lid sleep are not in v0.2.
+- Launch at login, USB eject/history, break-length setting and closed-lid sleep are not in v0.2.1.
 
 ## Roadmap
 

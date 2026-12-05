@@ -7,20 +7,25 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     private let statusItem: NSStatusItem
     private let popover = NSPopover()
     private let stablePopover: Bool
+    private let animatesPopover: Bool
 
     private var refreshTask: Task<Void, Never>?
     private var lastKey: String?
     private var settingsWindowController: SettingsWindowController?
 
-    init(model: AppModel, stablePopover: Bool = false) {
+    init(model: AppModel, stablePopover: Bool = false, animatesPopover: Bool = true) {
         self.model = model
         self.stablePopover = stablePopover
+        self.animatesPopover = animatesPopover
         self.statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         super.init()
         configure()
         observeSpaces()
         model.onLayoutChange = { [weak self] in
             self?.syncContentSize()
+        }
+        model.settings.onAppearanceChange = { [weak self] in
+            self?.rebuildPanelContent()
         }
         startRefreshing()
     }
@@ -37,19 +42,41 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
         }
 
+        popover.contentViewController = makePanelHostingController()
+        popover.contentSize = currentContentSize
+        popover.behavior = stablePopover ? .applicationDefined : .transient
+        popover.animates = animatesPopover
+        popover.delegate = self
+
+        refresh(force: true)
+    }
+
+    private func makePanelHostingController() -> NSHostingController<PanelView> {
         let root = PanelView(model: model, onOpenSettings: { [weak self] in
             self?.openSettings()
         })
         let hosting = NSHostingController(rootView: root)
-        let size = currentContentSize
-        hosting.view.frame = NSRect(origin: .zero, size: size)
-        popover.contentViewController = hosting
-        popover.contentSize = size
-        popover.behavior = stablePopover ? .applicationDefined : .transient
-        popover.animates = true
-        popover.delegate = self
+        hosting.view.frame = NSRect(origin: .zero, size: currentContentSize)
+        hosting.view.appearance = NSApp.appearance
+        return hosting
+    }
 
-        refresh(force: true)
+    private func rebuildPanelContent() {
+        if popover.isShown {
+            if let hosting = popover.contentViewController {
+                hosting.view.appearance = NSApp.appearance
+                hosting.view.needsLayout = true
+                hosting.view.needsDisplay = true
+                hosting.view.window?.contentView?.needsDisplay = true
+            }
+            return
+        }
+        replacePanelContent()
+    }
+
+    private func replacePanelContent() {
+        popover.contentViewController = makePanelHostingController()
+        popover.contentSize = currentContentSize
     }
 
     private func observeSpaces() {
@@ -62,7 +89,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     }
 
     @objc private func spaceDidChange() {
-        popover.performClose(nil)
+        popover.close()
     }
 
     func popoverDidClose(_ notification: Notification) {
@@ -155,7 +182,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
 
     private func openSettings() {
         if popover.isShown {
-            popover.performClose(nil)
+            popover.close()
         }
         if settingsWindowController == nil {
             settingsWindowController = SettingsWindowController(settings: model.settings)
@@ -195,8 +222,13 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         statusItem.button?.image?.size.width ?? 0
     }
 
+    var debugPanelAppearanceName: NSAppearance.Name? {
+        popover.contentViewController?.view.effectiveAppearance
+            .bestMatch(from: [.darkAqua, .aqua])
+    }
+
     func debugClosePopover() {
-        popover.performClose(nil)
+        popover.close()
     }
 
     private func showContextMenu() {

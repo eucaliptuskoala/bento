@@ -17,7 +17,7 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
         let model = AppModel(usb: USBModel(devices: USBDevice.mock), settings: settings)
         self.model = model
 
-        let controller = StatusItemController(model: model)
+        let controller = StatusItemController(model: model, animatesPopover: false)
         self.controller = controller
 
         Timer.scheduledTimer(withTimeInterval: 0.5, repeats: false) { [weak self] _ in
@@ -47,6 +47,7 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
         print("debug: appActive=\(NSApp.isActive) buttonWindow=\(controller.debugButtonWindow != nil) windowVisible=\(controller.debugButtonWindow?.isVisible ?? false) popover=\(controller.debugIsPopoverShown)")
 
         checkSettings(settings, defaults: testDefaults)
+        checkPanelAppearance(settings, controller: controller)
         checkPanelSizing(model, controller: controller)
         checkDurationRange(model)
         checkTimer(model, controller: controller)
@@ -110,18 +111,53 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
         }
         settings.completionSound = SettingsStore.defaultSoundName
         settings.focusPresets = SettingsStore.defaultPresets
+    }
+
+    private func checkPanelAppearance(_ settings: SettingsStore, controller: StatusItemController) {
+        controller.debugClosePopover()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
 
         settings.appearance = .dark
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        controller.show()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+
+        if !controller.debugIsPopoverShown {
+            failures.append("panel did not reopen after switching to dark")
+        }
+        if controller.debugPanelAppearanceName != .darkAqua {
+            failures.append("panel did not switch to dark appearance")
+        }
         if NSApp.appearance?.name != .darkAqua {
             failures.append("dark appearance was not applied")
         }
+
+        controller.debugClosePopover()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
         settings.appearance = .light
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        controller.show()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+
+        if controller.debugPanelAppearanceName != .aqua {
+            failures.append("panel did not switch to light appearance")
+        }
         if NSApp.appearance?.name != .aqua {
             failures.append("light appearance was not applied")
         }
+
+        controller.debugClosePopover()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
         settings.appearance = .system
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        controller.show()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+
         if NSApp.appearance != nil {
             failures.append("system appearance was not restored")
+        }
+        if !controller.debugIsPopoverShown {
+            failures.append("panel did not reopen after restoring system appearance")
         }
     }
 

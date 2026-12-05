@@ -48,7 +48,6 @@ struct FocusSection: View {
                         }
                     }
                     Spacer()
-                    phaseMenu
                 }
             }
             .frame(height: 20)
@@ -79,19 +78,11 @@ struct FocusSection: View {
 
     private var phaseMenu: some View {
         Menu {
-            if isActive {
-                Button("Skip phase") {
-                    engine.skipPhase()
-                }
-                Button("Reset cycles") {
-                    engine.resetCycles()
-                }
-            } else {
-                ForEach([1, 5, 10, 15, 25, 45, 60, 90, 120], id: \.self) { minutes in
-                    Button("\(minutes) minutes") {
-                        engine.setDuration(minutes: minutes)
-                    }
-                }
+            Button("Skip phase") {
+                engine.skipPhase()
+            }
+            Button("Reset cycles") {
+                engine.resetCycles()
             }
         } label: {
             Image(systemName: "ellipsis")

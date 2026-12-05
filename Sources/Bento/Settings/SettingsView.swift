@@ -24,12 +24,12 @@ struct SettingsView: View {
             Hairline()
             Spacer().frame(height: 20)
 
-            SectionHeader("FOCUS PRESETS")
-            Spacer().frame(height: 8)
+            SectionHeader("FOCUS PRESETS", trailing: "1–120 min")
+            Spacer().frame(height: 10)
 
-            VStack(spacing: 4) {
+            VStack(spacing: 12) {
                 ForEach(0..<3, id: \.self) { index in
-                    presetRow(index)
+                    presetBlock(index)
                 }
             }
 
@@ -90,28 +90,27 @@ struct SettingsView: View {
         .fixedSize()
     }
 
-    private func presetRow(_ index: Int) -> some View {
-        HStack(spacing: 10) {
-            Text("Preset \(index + 1)")
-                .font(Typo.body)
-                .foregroundStyle(Palette.ink)
+    private func presetBlock(_ index: Int) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text("Preset \(index + 1)")
+                    .font(Typo.body)
+                    .foregroundStyle(Palette.ink)
 
-            Spacer(minLength: 0)
+                Spacer(minLength: 0)
 
-            StepButton(symbol: "minus") {
-                adjustPreset(index, by: -1)
+                Text("\(presetValue(index)) min")
+                    .font(Typo.monoSmall)
+                    .foregroundStyle(Palette.secondary)
             }
 
-            Text("\(presetValue(index)) min")
-                .font(Typo.monoSmall)
-                .foregroundStyle(Palette.secondary)
-                .frame(width: 52, alignment: .center)
-
-            StepButton(symbol: "plus") {
-                adjustPreset(index, by: 1)
+            TickStrip(
+                progress: Double(presetValue(index)) / Double(SettingsStore.maxPresetMinutes),
+                isInteractive: true
+            ) { minutes in
+                setPreset(index, to: minutes)
             }
         }
-        .frame(height: 30)
     }
 
     private func presetValue(_ index: Int) -> Int {
@@ -121,36 +120,12 @@ struct SettingsView: View {
         return settings.focusPresets[index]
     }
 
-    private func adjustPreset(_ index: Int, by delta: Int) {
+    private func setPreset(_ index: Int, to minutes: Int) {
         var presets = settings.focusPresets
         guard presets.indices.contains(index) else { return }
-        presets[index] = SettingsStore.clampedPreset(presets[index] + delta)
+        let clamped = SettingsStore.clampedPreset(minutes)
+        guard presets[index] != clamped else { return }
+        presets[index] = clamped
         settings.focusPresets = presets
-    }
-}
-
-private struct StepButton: View {
-    let symbol: String
-    let action: () -> Void
-
-    @StateObject private var hover = HoverState()
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 9, weight: .semibold))
-                .foregroundStyle(hover.isHovering ? Palette.ink : Palette.secondary)
-                .frame(width: 22, height: 22)
-                .background(
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .fill(hover.isHovering ? Palette.selection : Palette.card)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .stroke(Palette.hairline, lineWidth: 0.5)
-                )
-        }
-        .buttonStyle(.plain)
-        .onHover { hover.isHovering = $0 }
     }
 }

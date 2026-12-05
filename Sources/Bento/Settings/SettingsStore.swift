@@ -37,8 +37,11 @@ final class SettingsStore: ObservableObject {
         didSet {
             defaults.set(appearance.rawValue, forKey: Keys.appearance)
             applyAppearance()
+            onAppearanceChange?()
         }
     }
+
+    var onAppearanceChange: (@MainActor () -> Void)?
 
     @Published var focusPresets: [Int] {
         didSet {
