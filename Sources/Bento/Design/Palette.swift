@@ -2,8 +2,14 @@ import AppKit
 import SwiftUI
 
 enum Palette {
+    /// Native follows the popover's Liquid Glass surface; bento paints paper.
     static var paper: Color {
-        themed(native: .windowBackgroundColor, light: 0xF7F5EF, dark: 0x171614)
+        switch Theme.style {
+        case .native:
+            return .clear
+        case .bento:
+            return dynamic(light: 0xF7F5EF, dark: 0x171614)
+        }
     }
 
     static var ink: Color {
@@ -18,8 +24,14 @@ enum Palette {
         themed(native: .separatorColor, light: 0xE4DFD4, dark: 0x2B2925)
     }
 
+    /// Translucent in native so cards read as glass instead of opaque tiles.
     static var card: Color {
-        themed(native: .controlBackgroundColor, light: 0xFFFFFF, dark: 0x1E1D1B)
+        switch Theme.style {
+        case .native:
+            return Color(nsColor: .controlBackgroundColor).opacity(0.35)
+        case .bento:
+            return dynamic(light: 0xFFFFFF, dark: 0x1E1D1B)
+        }
     }
 
     static var selection: Color {

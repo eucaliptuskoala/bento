@@ -13,16 +13,7 @@ struct SettingsView: View {
             SectionHeader("APPEARANCE")
             Spacer().frame(height: 10)
 
-            HStack(spacing: 8) {
-                ForEach(AppearanceMode.allCases) { mode in
-                    Chip(
-                        title: mode.title.lowercased(),
-                        isSelected: settings.appearance == mode
-                    ) {
-                        settings.appearance = mode
-                    }
-                }
-            }
+            appearanceControl
 
             Spacer().frame(height: 20)
             Hairline()
@@ -60,7 +51,7 @@ struct SettingsView: View {
             Spacer().frame(height: 10)
 
             HStack(spacing: 12) {
-                soundMenu
+                soundControl
                 ActionText(title: "play", color: Palette.secondary) {
                     NotificationService.shared.playChime(soundName: settings.completionSound)
                 }
@@ -73,6 +64,47 @@ struct SettingsView: View {
                 .padding(.top, 10)
 
             Spacer(minLength: 0)
+        }
+    }
+
+    @ViewBuilder
+    private var appearanceControl: some View {
+        if Theme.style == .native {
+            Picker("Appearance", selection: $settings.appearance) {
+                ForEach(AppearanceMode.allCases) { mode in
+                    Text(mode.title).tag(mode)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .frame(maxWidth: .infinity)
+        } else {
+            HStack(spacing: 8) {
+                ForEach(AppearanceMode.allCases) { mode in
+                    Chip(
+                        title: mode.title.lowercased(),
+                        isSelected: settings.appearance == mode
+                    ) {
+                        settings.appearance = mode
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var soundControl: some View {
+        if Theme.style == .native {
+            Picker("Completion sound", selection: $settings.completionSound) {
+                ForEach(SettingsStore.availableSoundNames, id: \.self) { name in
+                    Text(name).tag(name)
+                }
+            }
+            .pickerStyle(.menu)
+            .labelsHidden()
+            .frame(width: 150)
+        } else {
+            soundMenu
         }
     }
 
@@ -131,6 +163,25 @@ private struct PresetSlot: View {
 
     @StateObject private var hover = HoverState()
 
+    private var isNative: Bool {
+        Theme.style == .native
+    }
+
+    private var fill: Color {
+        if isSelected {
+            return isNative ? Palette.persimmon.opacity(0.14) : Palette.card
+        }
+        if hover.isHovering {
+            return Palette.selection
+        }
+        return isNative ? Palette.card : .clear
+    }
+
+    private var border: Color {
+        guard isSelected else { return Palette.hairline }
+        return isNative ? Palette.persimmon : Palette.persimmon.opacity(0.55)
+    }
+
     var body: some View {
         Button(action: action) {
             VStack(spacing: 1) {
@@ -145,18 +196,11 @@ private struct PresetSlot: View {
             .frame(height: 52)
             .background(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(
-                        isSelected
-                            ? Palette.card
-                            : (hover.isHovering ? Palette.selection : Color.clear)
-                    )
+                    .fill(fill)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .stroke(
-                        isSelected ? Palette.persimmon.opacity(0.55) : Palette.hairline,
-                        lineWidth: isSelected ? 1 : 0.5
-                    )
+                    .stroke(border, lineWidth: isSelected ? 1 : 0.5)
             )
             .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         }

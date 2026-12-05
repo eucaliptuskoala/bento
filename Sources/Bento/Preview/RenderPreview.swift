@@ -73,8 +73,13 @@ private func renderSettingsPreviews(to directoryURL: URL) {
     nativeSettings.focusPresets = SettingsStore.defaultPresets
     nativeSettings.completionSound = SettingsStore.defaultSoundName
 
-    let nativeView = SettingsPaneView(settings: nativeSettings, onBack: {})
-        .environment(\.colorScheme, .light)
+    let nativeView = ZStack {
+        PreviewBackdrop(scheme: .light)
+        PreviewMaterial()
+        SettingsPaneView(settings: nativeSettings, onBack: {})
+    }
+    .frame(width: PanelMetrics.width, height: PanelMetrics.settingsHeight)
+    .environment(\.colorScheme, .light)
     renderView(
         nativeView,
         size: NSSize(width: PanelMetrics.width, height: PanelMetrics.settingsHeight),
@@ -241,10 +246,71 @@ private func render(
         width: PanelMetrics.width,
         height: PanelMetrics.panelHeight(for: model)
     )
-    let content = PanelView(model: model)
+    let panel = PanelView(model: model)
         .environment(\.colorScheme, scheme)
 
+    let content: AnyView
+    if style == .native {
+        content = AnyView(
+            ZStack {
+                PreviewBackdrop(scheme: scheme)
+                PreviewMaterial()
+                panel
+            }
+            .frame(width: size.width, height: size.height)
+        )
+    } else {
+        content = AnyView(panel)
+    }
+
     renderView(content, size: size, appearance: appearance, to: url)
+}
+
+private struct PreviewBackdrop: View {
+    let scheme: ColorScheme
+
+    var body: some View {
+        ZStack {
+            LinearGradient(
+                colors: scheme == .dark
+                    ? [
+                        Color(red: 0.10, green: 0.12, blue: 0.20),
+                        Color(red: 0.24, green: 0.13, blue: 0.22)
+                    ]
+                    : [
+                        Color(red: 0.55, green: 0.72, blue: 0.90),
+                        Color(red: 0.91, green: 0.72, blue: 0.59)
+                    ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+
+            Circle()
+                .fill(Color.white.opacity(scheme == .dark ? 0.14 : 0.35))
+                .frame(width: 230, height: 230)
+                .blur(radius: 36)
+                .offset(x: -100, y: -130)
+
+            Circle()
+                .fill(Color.orange.opacity(scheme == .dark ? 0.22 : 0.30))
+                .frame(width: 180, height: 180)
+                .blur(radius: 46)
+                .offset(x: 110, y: 140)
+        }
+        .clipped()
+    }
+}
+
+private struct PreviewMaterial: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.material = .popover
+        view.blendingMode = .withinWindow
+        view.state = .active
+        return view
+    }
+
+    func updateNSView(_ nsView: NSVisualEffectView, context: Context) {}
 }
 
 @MainActor

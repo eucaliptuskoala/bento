@@ -12,8 +12,10 @@ Bento merges three small utilities into a single compact panel:
 - **Devices** — live IOKit USB enumeration with hubs, speeds, serial numbers and port details.
 
 The panel starts at 344×392 when no USB devices are connected, grows with the device list
-up to 344×518 and then scrolls. The visual language is paper and ink: warm neutrals,
-hairline rules, ultralight timer digits and one persimmon accent.
+up to 344×518 and then scrolls. The default visual language is paper and ink: warm neutrals,
+hairline rules, ultralight timer digits and one persimmon accent. An optional macOS
+appearance drops the paper and lets the popover's Liquid Glass surface show through, with
+system controls in settings.
 
 ## Requirements
 
@@ -51,12 +53,13 @@ open build/Bento.app
 - Starting a focus session automatically holds a sleep assertion. The AWAKE section shows
   `Focus session` while that is the reason the Mac stays awake.
 - Manual awake durations (`15m`, `30m`, `1h`, `∞`) are independent of the focus timer.
-- Open **settings** in the panel footer (or right-click the menu bar icon → Settings…).
-  Settings replace the panel inside the same popover with a `back` link. Choose the
-  macOS, System, Light or Dark appearance, edit the three focus presets and pick the
-  completion sound. `macOS` uses native system colors and fonts; `System` keeps the paper
-  theme while following the system light/dark scheme. Sound choices are the built-in
-  macOS sounds; Glass is the default.
+- Click the gear in the panel footer (or right-click the menu bar icon → Settings…) to
+  open settings; the power icon quits. Settings replace the panel inside the same popover
+  with a `back` link. Choose the macOS, System, Light or Dark appearance, edit the three
+  focus presets and pick the completion sound. `macOS` uses the native popover glass,
+  system colors, fonts and controls; `System` keeps the paper theme while following the
+  system light/dark scheme. Sound choices are the built-in macOS sounds; Glass is the
+  default.
 - The panel closes when you switch Spaces and stays attached to the menu bar icon when the
   icon changes between the bento mark and the timer capsule.
 
@@ -79,8 +82,9 @@ menu bar pill and icon. The app icon can be regenerated with `bash scripts/make-
 ```
 
 The self-test covers the 1–120 minute clamp, settings persistence, live appearance
-switching (including the native macOS theme), the settings pane, adaptive panel height and
-the actual popover window resize.
+switching (including the native macOS theme and its Liquid Glass layer), the settings pane,
+popover geometry across pane changes, adaptive panel height and the actual popover window
+resize.
 
 Check the assertion externally with `pmset -g assertions | grep -i bento`.
 
@@ -93,7 +97,7 @@ and `BENTO_SHOW_PANEL_ON_LAUNCH=1` (or pass `--show-panel`) to open the panel on
 bash scripts/package.sh
 ```
 
-This builds a release bundle and zips `build/dist/Bento-0.3.0.zip`. Send that file.
+This builds a release bundle and zips `build/dist/Bento-0.4.0.zip`. Send that file.
 Because the app is ad-hoc signed and not notarized, the first launch is blocked by
 Gatekeeper. On macOS 15+ right-click → Open no longer bypasses this; the friend must:
 
@@ -120,7 +124,7 @@ open /Applications/Bento.app
   the chime and auto-opened panel always work.
 - USB enumeration, hub tree and details — implemented; verified structurally, needs a real
   device plugged in for an end-to-end check on this Mac.
-- Launch at login, USB eject/history, break-length setting and closed-lid sleep are not in v0.3.0.
+- Launch at login, USB eject/history, break-length setting and closed-lid sleep are not in v0.4.0.
 
 ## Roadmap
 
@@ -130,5 +134,6 @@ open /Applications/Bento.app
 3. IOPMAssertion, focus integration. ✅
 4. IOKit USB enumeration, live updates, details. ✅
 5. Settings, adaptive panel, compact empty state, popover fixes. ✅
-6. Settings pane, macOS theme, preset slots. ✅
-7. Launch at login, USB eject/history. ⏳
+6. Settings pane, preset slots. ✅
+7. Liquid Glass native theme, native settings controls, icon footer. ✅
+8. Launch at login, USB eject/history. ⏳

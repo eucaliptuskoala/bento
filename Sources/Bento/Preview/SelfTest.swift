@@ -318,6 +318,17 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func checkSettingsPane(_ model: AppModel, controller: StatusItemController) {
+        if !controller.debugIsPopoverShown {
+            controller.show()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+        }
+
+        guard let startContent = controller.debugPopoverContentFrame,
+              let startWindow = controller.debugPopoverWindowFrame else {
+            failures.append("missing popover geometry before opening settings")
+            return
+        }
+
         controller.showSettings()
         RunLoop.main.run(until: Date().addingTimeInterval(0.4))
 
@@ -330,6 +341,31 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
         if abs(controller.debugPopoverSize.height - PanelMetrics.settingsHeight) > 1 {
             failures.append("unexpected settings pane size: \(controller.debugPopoverSize)")
         }
+        checkPopoverGeometry(
+            controller,
+            contentOrigin: startContent.origin,
+            topEdge: startWindow.maxY,
+            context: "settings pane"
+        )
+
+        // Switching the theme from inside settings must keep the pane in place.
+        let previousAppearance = model.settings.appearance
+        model.settings.appearance = .native
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        if !controller.debugIsSettingsPane {
+            failures.append("settings pane closed during a theme switch")
+        }
+        if abs(controller.debugPopoverSize.height - PanelMetrics.settingsHeight) > 1 {
+            failures.append("settings pane resized during a theme switch")
+        }
+        checkPopoverGeometry(
+            controller,
+            contentOrigin: startContent.origin,
+            topEdge: startWindow.maxY,
+            context: "settings theme switch"
+        )
+        model.settings.appearance = previousAppearance
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
 
         controller.showPanel()
         RunLoop.main.run(until: Date().addingTimeInterval(0.3))
@@ -343,6 +379,12 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
                 "panel did not return to its size: \(controller.debugPopoverSize)"
             )
         }
+        checkPopoverGeometry(
+            controller,
+            contentOrigin: startContent.origin,
+            topEdge: startWindow.maxY,
+            context: "panel"
+        )
 
         // Closing the popover must reset the next presentation to the panel.
         controller.showSettings()
@@ -357,6 +399,37 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
         }
         if abs(controller.debugPopoverSize.height - panelHeight) > 1 {
             failures.append("popover did not reopen on the panel")
+        }
+        checkPopoverGeometry(
+            controller,
+            contentOrigin: startContent.origin,
+            topEdge: startWindow.maxY,
+            context: "reopened panel"
+        )
+    }
+
+    private func checkPopoverGeometry(
+        _ controller: StatusItemController,
+        contentOrigin: NSPoint,
+        topEdge: CGFloat,
+        context: String
+    ) {
+        if let content = controller.debugPopoverContentFrame {
+            if abs(content.origin.x - contentOrigin.x) > 0.5
+                || abs(content.origin.y - contentOrigin.y) > 0.5 {
+                failures.append(
+                    "\(context) shifted the content: \(content.origin) vs \(contentOrigin)"
+                )
+            }
+        } else {
+            failures.append("\(context) has no content view")
+        }
+
+        if let window = controller.debugPopoverWindowFrame,
+           abs(window.maxY - topEdge) > 1 {
+            failures.append(
+                "\(context) moved the popover top edge: \(window.maxY) vs \(topEdge)"
+            )
         }
     }
 }

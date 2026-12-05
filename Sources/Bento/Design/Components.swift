@@ -59,6 +59,29 @@ struct ActionText: View {
     }
 }
 
+struct ActionIcon: View {
+    let systemName: String
+    let help: String
+    var color: Color = Palette.secondary
+    let action: () -> Void
+
+    @StateObject private var hover = HoverState()
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: 11.5, weight: .medium))
+                .foregroundStyle(hover.isHovering ? Palette.persimmon : color)
+                .frame(width: 20, height: 18)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hover.isHovering = $0 }
+        .help(help)
+        .accessibilityLabel(help)
+    }
+}
+
 struct Chip: View {
     let title: String
     let isSelected: Bool

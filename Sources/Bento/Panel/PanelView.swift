@@ -17,11 +17,11 @@ struct FooterView: View {
 
             Spacer()
 
-            HStack(spacing: 14) {
-                ActionText(title: "settings", color: Palette.secondary) {
+            HStack(spacing: 4) {
+                ActionIcon(systemName: "gearshape", help: "Settings") {
                     onOpenSettings?()
                 }
-                ActionText(title: "quit", color: Palette.secondary) {
+                ActionIcon(systemName: "power", help: "Quit Bento") {
                     NSApp.terminate(nil)
                 }
             }

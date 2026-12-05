@@ -96,7 +96,6 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             }
         )
         let hosting = NSHostingController(rootView: root)
-        hosting.view.frame = NSRect(origin: .zero, size: currentContentSize)
         hosting.view.appearance = NSApp.appearance
         return hosting
     }
@@ -193,8 +192,10 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             || abs(popover.contentSize.height - size.height) > 0.5
         guard changed else { return }
 
+        // NSPopover manages the content view frame itself, including the inset
+        // used by the popover chrome. Setting an origin here shifts the whole
+        // pane down and to the left.
         popover.contentSize = size
-        popover.contentViewController?.view.frame = NSRect(origin: .zero, size: size)
     }
 
     @objc private func handleClick() {
@@ -254,6 +255,10 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
 
     var debugPopoverWindowFrame: NSRect? {
         popover.contentViewController?.view.window?.frame
+    }
+
+    var debugPopoverContentFrame: NSRect? {
+        popover.contentViewController?.view.frame
     }
 
     var debugPositioningRect: NSRect {
