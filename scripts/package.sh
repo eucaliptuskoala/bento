@@ -8,5 +8,6 @@ bash scripts/build-app.sh release
 mkdir -p build/dist
 rm -f "build/dist/Bento-${VERSION}.zip"
 ditto -c -k --norsrc --noextattr --keepParent build/Bento.app "build/dist/Bento-${VERSION}.zip"
+bash scripts/package-dmg.sh
 
-echo "Wrote build/dist/Bento-${VERSION}.zip"
+echo "Wrote build/dist/Bento-${VERSION}.zip and .dmg"

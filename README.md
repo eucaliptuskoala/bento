@@ -1,5 +1,8 @@
 # Bento
 
+[![CI](https://github.com/eucaliptuskoala/bento/actions/workflows/ci.yml/badge.svg)](https://github.com/eucaliptuskoala/bento/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/eucaliptuskoala/bento?label=release)](https://github.com/eucaliptuskoala/bento/releases/latest)
+
 One quiet menu bar app for focus, sleep and USB.
 
 ![Bento panel](docs/panel-light.png)
@@ -29,6 +32,13 @@ If Xcode is installed, accept its license once:
 sudo xcodebuild -license accept
 ```
 
+## Download
+
+Download the latest `Bento-x.y.z.dmg` from
+[Releases](https://github.com/eucaliptuskoala/bento/releases/latest), open it and drag
+Bento into Applications. The app is ad-hoc signed and not notarized, so the first launch
+needs the Gatekeeper step described below.
+
 ## Build and run
 
 ```sh
@@ -49,6 +59,9 @@ The `BentoTests` target covers the pure business logic in `BentoCore`: timer pha
 formatting, awake deadlines and assertions, settings persistence and preset clamping, panel
 height calculations, USB summaries and the tick-strip scale. These tests are headless and do
 not touch IOKit, `UserDefaults.standard` or the GUI.
+
+GitHub Actions runs `swift test`, builds the universal app, runs the GUI self-test and
+uploads the app and rendered previews on every push and pull request.
 
 ## Using it
 
@@ -102,15 +115,23 @@ Check the assertion externally with `pmset -g assertions | grep -i bento`.
 Set `BENTO_DEMO_USB=1` to launch with mock devices (useful when no hardware is plugged in)
 and `BENTO_SHOW_PANEL_ON_LAUNCH=1` (or pass `--show-panel`) to open the panel on launch.
 
-## Send it to a friend
+## Package a release
 
 ```sh
 bash scripts/package.sh
 ```
 
-This builds a release bundle and zips `build/dist/Bento-0.4.0.zip`. Send that file.
+This builds a universal release bundle and writes both
+`build/dist/Bento-0.4.0.zip` and `build/dist/Bento-0.4.0.dmg`. The DMG contains Bento
+and an Applications shortcut for drag-to-install.
+
+Pushing a tag like `v0.4.0` runs the release workflow: it checks that the tag matches
+`Info.plist`, runs the unit tests and GUI self-test, rebuilds both artifacts, writes
+`SHA256SUMS.txt` and publishes a GitHub Release. The workflow uses ad-hoc signing; see
+the Gatekeeper note below.
+
 Because the app is ad-hoc signed and not notarized, the first launch is blocked by
-Gatekeeper. On macOS 15+ right-click → Open no longer bypasses this; the friend must:
+Gatekeeper. On macOS 15+ right-click → Open no longer bypasses this; the user must:
 
 1. Try to open Bento once.
 2. Open **System Settings → Privacy & Security**.

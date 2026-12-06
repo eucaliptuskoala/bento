@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: macos-15
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Show Swift version
+        run: swift --version
+
+      - name: Run unit tests
+        run: swift test
+
+      - name: Build the app bundle
+        run: bash scripts/build-app.sh release
+
+      - name: Run the GUI self-test
+        run: build/Bento.app/Contents/MacOS/Bento --self-test
+
+      - name: Render previews
+        run: build/Bento.app/Contents/MacOS/Bento --render-panel build/preview
+
+      - name: Upload the app
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Bento-app
+          path: build/Bento.app
+          if-no-files-found: ignore
+
+      - name: Upload previews
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Bento-previews
+          path: build/preview
+          if-no-files-found: ignore
