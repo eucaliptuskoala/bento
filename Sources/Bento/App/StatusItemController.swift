@@ -7,6 +7,7 @@ final class PaneState: ObservableObject {
     enum Pane: Equatable {
         case panel
         case settings
+        case color
     }
 
     @Published var pane: Pane = .panel
@@ -17,15 +18,33 @@ struct PaneHostView: View {
     @ObservedObject var settings: SettingsStore
     @ObservedObject var paneState: PaneState
     let onOpenSettings: () -> Void
-    let onCloseSettings: () -> Void
+    let onOpenColor: () -> Void
+    let onBack: () -> Void
+    let onPickColor: () -> Void
+    let onCopy: (String) -> Void
+    let onChooseColor: (BentoColor) -> Void
+    let onClearRecents: () -> Void
 
     var body: some View {
         Group {
             switch paneState.pane {
             case .panel:
-                PanelView(model: model, onOpenSettings: onOpenSettings)
+                PanelView(
+                    model: model,
+                    onOpenSettings: onOpenSettings,
+                    onOpenColor: onOpenColor
+                )
             case .settings:
-                SettingsPaneView(settings: settings, onBack: onCloseSettings)
+                SettingsPaneView(settings: settings, onBack: onBack)
+            case .color:
+                ColorPaneView(
+                    model: model.color,
+                    onBack: onBack,
+                    onPick: onPickColor,
+                    onCopy: onCopy,
+                    onChooseColor: onChooseColor,
+                    onClearRecents: onClearRecents
+                )
             }
         }
         // Palette and Typography are global statics, so rebuild the subtree
@@ -36,15 +55,23 @@ struct PaneHostView: View {
 
 @MainActor
 final class StatusItemController: NSObject, NSPopoverDelegate {
+    private enum ColorPickSource {
+        case pane
+        case hotkey
+    }
+
     private let model: AppModel
     private let statusItem: NSStatusItem
     private let popover = NSPopover()
     private let stablePopover: Bool
     private let animatesPopover: Bool
     private let paneState = PaneState()
+    private let sampler = ScreenColorSampler()
+    private let toast = ColorToastController()
 
     private var refreshTask: Task<Void, Never>?
     private var lastKey: String?
+    private var isPickingColor = false
 
     init(model: AppModel, stablePopover: Bool = false, animatesPopover: Bool = true) {
         self.model = model
@@ -94,8 +121,25 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             onOpenSettings: { [weak self] in
                 self?.showSettings()
             },
-            onCloseSettings: { [weak self] in
+            onOpenColor: { [weak self] in
+                self?.showColorPane()
+            },
+            onBack: { [weak self] in
                 self?.showPanel()
+            },
+            onPickColor: { [weak self] in
+                self?.pickColor(from: .pane)
+            },
+            onCopy: { [weak self] text in
+                self?.copyToPasteboard(text)
+            },
+            onChooseColor: { [weak self] color in
+                guard let self else { return }
+                self.model.color.select(color)
+                self.copyToPasteboard(color.hex)
+            },
+            onClearRecents: { [weak self] in
+                self?.model.color.clearHistory()
             }
         )
         let hosting = NSHostingController(rootView: root)
@@ -124,7 +168,9 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     }
 
     func popoverDidClose(_ notification: Notification) {
-        paneState.pane = .panel
+        if !isPickingColor {
+            paneState.pane = .panel
+        }
         syncContentSize()
         refresh(force: false)
     }
@@ -186,6 +232,11 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
                 width: PanelMetrics.width,
                 height: PanelMetrics.settingsHeight
             )
+        case .color:
+            return NSSize(
+                width: PanelMetrics.width,
+                height: PanelMetrics.colorHeight
+            )
         }
     }
 
@@ -236,12 +287,90 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         syncContentSize()
     }
 
+    func showColorPane() {
+        paneState.pane = .color
+        syncContentSize()
+        if !popover.isShown {
+            show()
+        }
+    }
+
+    func pickColorFromHotKey() {
+        pickColor(from: .hotkey)
+    }
+
+    private func pickColor(from source: ColorPickSource) {
+        isPickingColor = true
+        if popover.isShown {
+            popover.close()
+        }
+
+        let previousApp = NSWorkspace.shared.frontmostApplication
+
+        if case .hotkey = source {
+            NSApp.activate()
+        }
+
+        sampler.sample { [weak self] color in
+            guard let self else { return }
+            self.isPickingColor = false
+
+            switch source {
+            case .pane:
+                self.showColorPane()
+            case .hotkey:
+                self.paneState.pane = .panel
+                self.syncContentSize()
+            }
+
+            guard let color else {
+                if case .hotkey = source {
+                    self.restoreFocus(to: previousApp)
+                }
+                return
+            }
+
+            self.model.color.select(color)
+            self.copyToPasteboard(color.hex)
+
+            if case .hotkey = source {
+                self.toast.show(color: color, near: self.statusItem.button)
+                self.restoreFocus(to: previousApp)
+            }
+        }
+    }
+
+    func copyToPasteboard(_ text: String, pasteboard: NSPasteboard = .general) {
+        pasteboard.clearContents()
+        pasteboard.setString(text, forType: .string)
+    }
+
+    private func restoreFocus(to application: NSRunningApplication?) {
+        guard let application,
+              application.processIdentifier != ProcessInfo.processInfo.processIdentifier else {
+            return
+        }
+        application.activate(options: [])
+    }
+
     var debugIsPopoverShown: Bool {
         popover.isShown
     }
 
     var debugIsSettingsPane: Bool {
         paneState.pane == .settings
+    }
+
+    var debugIsColorPane: Bool {
+        paneState.pane == .color
+    }
+
+    var debugToastFrame: NSRect? {
+        toast.debugFrame
+    }
+
+    var debugToastIsVisible: Bool {
+        toast.debugIsVisible
     }
 
     var debugHasStatusButton: Bool {
@@ -285,8 +414,26 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         popover.close()
     }
 
+    func debugShowColorPane() {
+        showColorPane()
+    }
+
+    func debugShowToast(_ color: BentoColor) {
+        toast.show(color: color, near: statusItem.button)
+    }
+
+    func debugHideToast() {
+        toast.hide()
+    }
+
     private func showContextMenu() {
         let menu = NSMenu()
+        let colorItem = menu.addItem(
+            withTitle: "Pick Color…",
+            action: #selector(pickColorFromMenu),
+            keyEquivalent: ""
+        )
+        colorItem.target = self
         let settingsItem = menu.addItem(
             withTitle: "Settings…",
             action: #selector(openSettingsFromMenu),
@@ -314,6 +461,13 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         // Let menu tracking finish before presenting the popover.
         DispatchQueue.main.async { [weak self] in
             self?.showSettings()
+        }
+    }
+
+    @objc private func pickColorFromMenu() {
+        // Let menu tracking finish before starting the system sampler.
+        DispatchQueue.main.async { [weak self] in
+            self?.pickColorFromHotKey()
         }
     }
 }

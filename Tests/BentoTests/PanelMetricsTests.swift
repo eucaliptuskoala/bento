@@ -12,7 +12,8 @@ final class PanelMetricsTests: XCTestCase {
         let model = AppModel(
             usb: USBModel(devices: devices),
             sleepAssertion: NoopSleepAssertion(),
-            settings: settings
+            settings: settings,
+            color: ColorModel(defaults: defaults)
         )
         model.expandedDeviceIDs = expanded
         return model

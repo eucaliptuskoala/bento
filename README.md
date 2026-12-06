@@ -3,16 +3,18 @@
 [![CI](https://github.com/eucaliptuskoala/bento/actions/workflows/ci.yml/badge.svg)](https://github.com/eucaliptuskoala/bento/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/eucaliptuskoala/bento?label=release)](https://github.com/eucaliptuskoala/bento/releases/latest)
 
-One quiet menu bar app for focus, sleep and USB.
+One quiet menu bar app for focus, sleep, USB and color.
 
 ![Bento panel](docs/panel-light.png)
 
-Bento merges three small utilities into a single compact panel:
+Bento merges four small utilities into a single compact panel:
 
 - **Focus** — a deadline-based Pomodoro with a scrubbable 1–120 minute tick strip,
   configurable presets and cycle dots.
 - **Awake** — a real `IOPMAssertion` that keeps the Mac awake, manually or for the duration of a focus session.
 - **Devices** — live IOKit USB enumeration with hubs, speeds, serial numbers and port details.
+- **Color** — a screen color picker with the system loupe, HEX/RGB/HSL output and the last
+  eight colors kept between launches.
 
 The panel starts at 344×392 when no USB devices are connected, grows with the device list
 up to 344×518 and then scrolls. The default visual language is paper and ink: warm neutrals,
@@ -57,8 +59,9 @@ swift test
 
 The `BentoTests` target covers the pure business logic in `BentoCore`: timer phases and
 formatting, awake deadlines and assertions, settings persistence and preset clamping, panel
-height calculations, USB summaries and the tick-strip scale. These tests are headless and do
-not touch IOKit, `UserDefaults.standard` or the GUI.
+height calculations, USB summaries, the tick-strip scale, color parsing/formatting and the
+persisted color history. These tests are headless and do not touch IOKit,
+`UserDefaults.standard` or the GUI.
 
 GitHub Actions runs `swift test`, builds the universal app, runs the GUI self-test and
 uploads the app and rendered previews on every push and pull request.
@@ -84,8 +87,16 @@ uploads the app and rendered previews on every push and pull request.
   system colors but keeps Bento's controls; `System` keeps the paper theme while following
   the system light/dark scheme. Sound choices are the built-in macOS sounds; Glass is the
   default.
+- Click the eyedropper in the footer (or right-click the menu bar icon → Pick Color…) to
+  open the COLOR pane. Use the system loupe to sample any pixel; the color is copied as
+  `#RRGGBB` and added to the eight recent slots. Click a recent color to reuse and copy it,
+  click the RGB or HSL row to copy that format, or type a HEX value and press Return.
+- `⌃⌥C` samples a color from anywhere without opening the panel. The HEX value is copied
+  automatically and a small non-activating toast confirms it below the menu bar.
 - The panel closes when you switch Spaces and stays attached to the menu bar icon when the
   icon changes between the bento mark and the timer capsule.
+
+![Bento color picker](docs/color-light.png)
 
 ## Preview without launching
 
@@ -94,21 +105,22 @@ swift build
 .build/debug/Bento --render-panel build/preview
 ```
 
-Writes 2× PNGs for the light, dark, empty and native panel states, the settings pane, the
-menu bar pill and icon. The app icon can be regenerated with `bash scripts/make-icon.sh`.
+Writes 2× PNGs for the light, dark, empty and native panel states, the settings and color
+panes, the menu bar pill and icon. The app icon can be regenerated with
+`bash scripts/make-icon.sh`.
 
 ## Self-test and diagnostics
 
 ```sh
-.build/debug/Bento --self-test      # popover, sizing, timer, settings, assertion, hotkey, pill
+.build/debug/Bento --self-test      # popover, sizing, timer, settings, color, hotkey, pill
 .build/debug/Bento --usb-dump       # print the live USB tree
 .build/debug/Bento --hold-awake 30  # hold an assertion, then release
 ```
 
 The self-test is the GUI-level complement to the unit tests. It covers the 1–120 minute
 clamp, settings persistence, live appearance switching (including the native glass theme),
-the settings pane, popover geometry across pane changes, adaptive panel height and the
-actual popover window resize.
+the settings and color panes, popover geometry across pane changes, adaptive panel height,
+the actual popover window resize, the color toast and the global hotkey registrations.
 
 Check the assertion externally with `pmset -g assertions | grep -i bento`.
 
@@ -122,10 +134,10 @@ bash scripts/package.sh
 ```
 
 This builds a universal release bundle and writes both
-`build/dist/Bento-0.4.0.zip` and `build/dist/Bento-0.4.0.dmg`. The DMG contains Bento
+`build/dist/Bento-0.5.0.zip` and `build/dist/Bento-0.5.0.dmg`. The DMG contains Bento
 and an Applications shortcut for drag-to-install.
 
-Pushing a tag like `v0.4.0` runs the release workflow: it checks that the tag matches
+Pushing a tag like `v0.5.0` runs the release workflow: it checks that the tag matches
 `Info.plist`, runs the unit tests and GUI self-test, rebuilds both artifacts, writes
 `SHA256SUMS.txt` and publishes a GitHub Release. The workflow uses ad-hoc signing; see
 the Gatekeeper note below.
@@ -148,6 +160,8 @@ open /Applications/Bento.app
 
 - Focus (1–120 min, presets, scrub, pause/reset/skip), sleep assertion, hotkey, chime,
   auto-show and the menu bar capsule — working.
+- Color picker with the system loupe, HEX/RGB/HSL output, eight persisted recent colors,
+  `⌃⌥C` from anywhere, automatic HEX copy and the confirmation toast — working.
 - Settings pane inside the popover (macOS/System/Light/Dark appearance, preset slots,
   completion sound) — working and persisted in `UserDefaults`.
 - Adaptive panel height, compact USB empty state, Space-change dismissal and status icon
@@ -157,7 +171,7 @@ open /Applications/Bento.app
 - USB enumeration, hub tree and details — implemented; verified structurally, needs a real
   device plugged in for an end-to-end check on this Mac.
 - Unit tests, GitHub Actions CI and tagged releases with a DMG, zip and checksums — working.
-- Launch at login, USB eject/history, break-length setting and closed-lid sleep are not in v0.4.0.
+- Launch at login, USB eject/history, break-length setting and closed-lid sleep are not in v0.5.0.
 
 ## Roadmap
 
@@ -170,7 +184,8 @@ open /Applications/Bento.app
 6. Settings pane, preset slots. ✅
 7. Liquid Glass native theme with Bento controls, icon footer. ✅
 8. BentoCore unit tests, CI, DMG releases. ✅
-9. Launch at login, USB eject/history. ⏳
+9. Screen color picker, global hotkey, color history. ✅
+10. Launch at login, USB eject/history. ⏳
 
 ## License
 

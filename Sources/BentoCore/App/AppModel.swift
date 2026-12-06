@@ -8,6 +8,7 @@ public final class AppModel {
     public let awake: AwakeModel
     public let usb: USBModel
     public let settings: SettingsStore
+    public let color: ColorModel
     public var expandedDeviceIDs: Set<String> = []
     public var onPhaseFinished: (@MainActor (PomodoroEngine.Phase) -> Void)?
     public var onLayoutChange: (@MainActor () -> Void)?
@@ -15,10 +16,12 @@ public final class AppModel {
     public init(
         usb: USBModel,
         sleepAssertion: any SleepAsserting,
-        settings: SettingsStore
+        settings: SettingsStore,
+        color: ColorModel
     ) {
         self.usb = usb
         self.settings = settings
+        self.color = color
         self.awake = AwakeModel(assertion: sleepAssertion)
 
         pomodoro.onSessionStateChange = { [weak self] in
@@ -59,10 +62,18 @@ extension AppModel {
             ? USBModel(devices: [])
             : USBModel(devices: USBDevice.mock)
         let defaults = UserDefaults(suiteName: "Bento.PreviewDefaults") ?? .standard
+        let color = ColorModel(defaults: defaults)
+        color.clearHistory()
+        for hex in ["#7C766B", "#4F6F4A", "#3E6F8E", "#E8C67A", "#1D1B18", "#C24A25"] {
+            if let value = BentoColor(hex: hex) {
+                color.select(value)
+            }
+        }
         let model = AppModel(
             usb: usb,
             sleepAssertion: NoopSleepAssertion(),
-            settings: SettingsStore(defaults: defaults)
+            settings: SettingsStore(defaults: defaults),
+            color: color
         )
         model.awake.setDuration(30)
         model.awake.remaining = 18 * 60

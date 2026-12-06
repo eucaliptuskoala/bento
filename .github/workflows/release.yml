@@ -51,7 +51,7 @@ jobs:
         run: |
           set -euo pipefail
           cat > build/dist/release-notes.md <<EOF
-          Bento ${VERSION} — a quiet menu bar app for focus, sleep and USB.
+          Bento ${VERSION} — a quiet menu bar app for focus, sleep, USB and color.
 
           ## Install
 

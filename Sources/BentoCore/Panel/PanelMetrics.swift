@@ -8,6 +8,7 @@ public enum PanelMetrics {
     public static let deviceListPadding: CGFloat = 12
     public static let maxDeviceListHeight: CGFloat = 166
     public static let settingsHeight: CGFloat = 372
+    public static let colorHeight: CGFloat = 392
 
     @MainActor
     public static func deviceListHeight(for model: AppModel) -> CGFloat {

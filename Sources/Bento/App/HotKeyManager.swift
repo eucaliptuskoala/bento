@@ -3,26 +3,54 @@ import Foundation
 
 @MainActor
 final class HotKeyManager {
-    private var hotKeyRef: EventHotKeyRef?
+    struct Binding {
+        let id: UInt32
+        let keyCode: UInt32
+        let modifiers: UInt32
+        let action: @MainActor () -> Void
+    }
+
+    private var hotKeyRefs: [UInt32: EventHotKeyRef] = [:]
     private var eventHandlerRef: EventHandlerRef?
-    private let action: () -> Void
+    private var actions: [UInt32: @MainActor () -> Void] = [:]
 
     private static let signature: OSType = 0x4245_4E54 // 'BENT'
 
-    init(action: @escaping () -> Void) {
-        self.action = action
-        register()
+    init(bindings: [Binding]) {
+        register(bindings)
     }
 
-    var isRegistered: Bool {
-        hotKeyRef != nil
+    static func standardBindings(
+        toggleFocus: @escaping @MainActor () -> Void,
+        pickColor: @escaping @MainActor () -> Void
+    ) -> [Binding] {
+        [
+            Binding(
+                id: 1,
+                keyCode: UInt32(kVK_Space),
+                modifiers: UInt32(controlKey | optionKey),
+                action: toggleFocus
+            ),
+            Binding(
+                id: 2,
+                keyCode: UInt32(kVK_ANSI_C),
+                modifiers: UInt32(controlKey | optionKey),
+                action: pickColor
+            )
+        ]
     }
 
-    fileprivate func performAction() {
-        action()
+    func isRegistered(id: UInt32) -> Bool {
+        hotKeyRefs[id] != nil
     }
 
-    private func register() {
+    fileprivate func perform(id: UInt32) {
+        actions[id]?()
+    }
+
+    private func register(_ bindings: [Binding]) {
+        actions = Dictionary(uniqueKeysWithValues: bindings.map { ($0.id, $0.action) })
+
         var eventType = EventTypeSpec(
             eventClass: OSType(kEventClassKeyboard),
             eventKind: UInt32(kEventHotKeyPressed)
@@ -38,20 +66,28 @@ final class HotKeyManager {
             &eventHandlerRef
         )
 
-        let hotKeyID = EventHotKeyID(signature: Self.signature, id: 1)
-        RegisterEventHotKey(
-            UInt32(kVK_Space),
-            UInt32(controlKey | optionKey),
-            hotKeyID,
-            GetApplicationEventTarget(),
-            0,
-            &hotKeyRef
-        )
+        for binding in bindings {
+            let hotKeyID = EventHotKeyID(signature: Self.signature, id: binding.id)
+            var ref: EventHotKeyRef?
+            let status = RegisterEventHotKey(
+                binding.keyCode,
+                binding.modifiers,
+                hotKeyID,
+                GetApplicationEventTarget(),
+                0,
+                &ref
+            )
+            if status == noErr, let ref {
+                hotKeyRefs[binding.id] = ref
+            } else {
+                print("Bento: could not register hotkey id \(binding.id) (status \(status))")
+            }
+        }
     }
 
     deinit {
-        if let hotKeyRef {
-            UnregisterEventHotKey(hotKeyRef)
+        for ref in hotKeyRefs.values {
+            UnregisterEventHotKey(ref)
         }
         if let eventHandlerRef {
             RemoveEventHandler(eventHandlerRef)
@@ -64,10 +100,23 @@ private func bentoHotKeyHandler(
     _ event: EventRef?,
     _ userData: UnsafeMutableRawPointer?
 ) -> OSStatus {
-    guard let userData else { return noErr }
+    guard let userData, let event else { return OSStatus(eventNotHandledErr) }
+
+    var hotKeyID = EventHotKeyID()
+    let status = GetEventParameter(
+        event,
+        EventParamName(kEventParamDirectObject),
+        EventParamType(typeEventHotKeyID),
+        nil,
+        MemoryLayout<EventHotKeyID>.size,
+        nil,
+        &hotKeyID
+    )
+    guard status == noErr else { return OSStatus(eventNotHandledErr) }
+
     let manager = Unmanaged<HotKeyManager>.fromOpaque(userData).takeUnretainedValue()
     MainActor.assumeIsolated {
-        manager.performAction()
+        manager.perform(id: hotKeyID.id)
     }
     return noErr
 }

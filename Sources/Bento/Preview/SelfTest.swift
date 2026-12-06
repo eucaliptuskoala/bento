@@ -18,7 +18,8 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
         let model = AppModel(
             usb: USBModel(devices: USBDevice.mock),
             sleepAssertion: SleepAssertion(),
-            settings: settings
+            settings: settings,
+            color: ColorModel(defaults: defaults)
         )
         self.model = model
 
@@ -59,12 +60,19 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
         checkAwake(model)
         checkPhaseFinish(model)
         checkSettingsPane(model, controller: controller)
+        checkColorPane(model, controller: controller, defaults: testDefaults)
 
-        let hotKey = HotKeyManager {}
-        if !hotKey.isRegistered {
-            failures.append("hotkey could not be registered")
+        let hotKeys = HotKeyManager(bindings: HotKeyManager.standardBindings(
+            toggleFocus: {},
+            pickColor: {}
+        ))
+        if !hotKeys.isRegistered(id: 1) {
+            failures.append("focus hotkey could not be registered")
         }
-        _ = hotKey
+        if !hotKeys.isRegistered(id: 2) {
+            failures.append("color hotkey could not be registered")
+        }
+        _ = hotKeys
 
         let pill = StatusPill.image(
             text: model.pomodoro.timeText,
@@ -410,6 +418,111 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
             contentOrigin: startContent.origin,
             topEdge: startWindow.maxY,
             context: "reopened panel"
+        )
+    }
+
+    private func checkColorPane(
+        _ model: AppModel,
+        controller: StatusItemController,
+        defaults: UserDefaults
+    ) {
+        if !controller.debugIsPopoverShown {
+            controller.show()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+        }
+
+        guard let startContent = controller.debugPopoverContentFrame,
+              let startWindow = controller.debugPopoverWindowFrame else {
+            failures.append("missing popover geometry before opening the color pane")
+            return
+        }
+
+        controller.debugShowColorPane()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+
+        if !controller.debugIsColorPane {
+            failures.append("color pane did not open")
+        }
+        if !controller.debugIsPopoverShown {
+            failures.append("color pane did not appear in the popover")
+        }
+        if abs(controller.debugPopoverSize.height - PanelMetrics.colorHeight) > 1 {
+            failures.append("unexpected color pane size: \(controller.debugPopoverSize)")
+        }
+        checkPopoverGeometry(
+            controller,
+            contentOrigin: startContent.origin,
+            topEdge: startWindow.maxY,
+            context: "color pane"
+        )
+
+        guard let swatch = BentoColor(hex: "#C24A25") else {
+            failures.append("color test fixture is invalid")
+            return
+        }
+
+        model.color.select(swatch)
+        if model.color.current != swatch {
+            failures.append("color pane did not select the sample")
+        }
+        if model.color.recents.first != swatch {
+            failures.append("color history did not receive the sample")
+        }
+
+        let reloaded = ColorModel(defaults: defaults)
+        if reloaded.recents.first != swatch {
+            failures.append("color history did not persist")
+        }
+
+        let pasteboard = NSPasteboard(name: NSPasteboard.Name("Bento.SelfTest.Pasteboard"))
+        pasteboard.clearContents()
+        controller.copyToPasteboard(swatch.hex, pasteboard: pasteboard)
+        if pasteboard.string(forType: .string) != swatch.hex {
+            failures.append("color hex was not copied to the pasteboard")
+        }
+        pasteboard.clearContents()
+
+        let nsColor = NSColor(
+            srgbRed: CGFloat(swatch.red) / 255.0,
+            green: CGFloat(swatch.green) / 255.0,
+            blue: CGFloat(swatch.blue) / 255.0,
+            alpha: 1
+        )
+        if BentoColor(nsColor: nsColor) != swatch {
+            failures.append("NSColor conversion changed the sampled color")
+        }
+
+        controller.debugShowToast(swatch)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.15))
+        if !controller.debugToastIsVisible {
+            failures.append("color toast did not appear")
+        }
+        if let frame = controller.debugToastFrame {
+            if frame.width < 150 || frame.height < 40 {
+                failures.append("color toast has an invalid frame: \(frame)")
+            }
+        } else {
+            failures.append("color toast has no frame")
+        }
+        controller.debugHideToast()
+        if controller.debugToastIsVisible {
+            failures.append("color toast did not hide")
+        }
+
+        controller.showPanel()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+
+        if controller.debugIsColorPane {
+            failures.append("color pane did not return to the panel")
+        }
+        if abs(controller.debugPopoverSize.height - PanelMetrics.panelHeight(for: model)) > 1 {
+            failures.append("popover did not return to the panel height")
+        }
+        checkPopoverGeometry(
+            controller,
+            contentOrigin: startContent.origin,
+            topEdge: startWindow.maxY,
+            context: "panel after color"
         )
     }
 

@@ -4,6 +4,7 @@ import SwiftUI
 
 struct FooterView: View {
     var onOpenSettings: (() -> Void)?
+    var onOpenColor: (() -> Void)?
 
     var body: some View {
         HStack(spacing: 7) {
@@ -19,6 +20,9 @@ struct FooterView: View {
             Spacer()
 
             HStack(spacing: 4) {
+                ActionIcon(systemName: "eyedropper", help: "Color picker") {
+                    onOpenColor?()
+                }
                 ActionIcon(systemName: "gearshape", help: "Settings") {
                     onOpenSettings?()
                 }
@@ -34,6 +38,7 @@ struct FooterView: View {
 struct PanelView: View {
     let model: AppModel
     var onOpenSettings: (() -> Void)?
+    var onOpenColor: (() -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -53,7 +58,10 @@ struct PanelView: View {
 
             Spacer(minLength: 10)
 
-            FooterView(onOpenSettings: onOpenSettings)
+            FooterView(
+                onOpenSettings: onOpenSettings,
+                onOpenColor: onOpenColor
+            )
         }
         .padding(16)
         .frame(

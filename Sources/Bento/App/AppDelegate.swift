@@ -12,13 +12,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return AppModel(
                 usb: USBModel(devices: USBDevice.mock),
                 sleepAssertion: SleepAssertion(),
-                settings: SettingsStore()
+                settings: SettingsStore(),
+                color: ColorModel()
             )
         }
         return AppModel(
             usb: .live(),
             sleepAssertion: SleepAssertion(),
-            settings: SettingsStore()
+            settings: SettingsStore(),
+            color: ColorModel()
         )
     }
 
@@ -31,9 +33,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.handlePhaseFinished(phase)
         }
 
-        hotKeyManager = HotKeyManager { [weak self] in
-            self?.model.pomodoro.toggle()
-        }
+        hotKeyManager = HotKeyManager(bindings: HotKeyManager.standardBindings(
+            toggleFocus: { [weak self] in
+                self?.model.pomodoro.toggle()
+            },
+            pickColor: { [weak self] in
+                self?.statusController?.pickColorFromHotKey()
+            }
+        ))
 
         if ProcessInfo.processInfo.environment["BENTO_SHOW_PANEL_ON_LAUNCH"] == "1"
             || CommandLine.arguments.contains("--show-panel") {
