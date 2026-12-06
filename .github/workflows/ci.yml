@@ -20,7 +20,7 @@ jobs:
 
     steps:
       - name: Check out
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Show Swift version
         run: swift --version
@@ -39,7 +39,7 @@ jobs:
 
       - name: Upload the app
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Bento-app
           path: build/Bento.app
@@ -47,7 +47,7 @@ jobs:
 
       - name: Upload previews
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Bento-previews
           path: build/preview

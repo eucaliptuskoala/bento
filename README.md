@@ -156,6 +156,7 @@ open /Applications/Bento.app
   the chime and auto-opened panel always work.
 - USB enumeration, hub tree and details — implemented; verified structurally, needs a real
   device plugged in for an end-to-end check on this Mac.
+- Unit tests, GitHub Actions CI and tagged releases with a DMG, zip and checksums — working.
 - Launch at login, USB eject/history, break-length setting and closed-lid sleep are not in v0.4.0.
 
 ## Roadmap
@@ -168,7 +169,8 @@ open /Applications/Bento.app
 5. Settings, adaptive panel, compact empty state, popover fixes. ✅
 6. Settings pane, preset slots. ✅
 7. Liquid Glass native theme with Bento controls, icon footer. ✅
-8. Launch at login, USB eject/history. ⏳
+8. BentoCore unit tests, CI, DMG releases. ✅
+9. Launch at login, USB eject/history. ⏳
 
 ## License
 
