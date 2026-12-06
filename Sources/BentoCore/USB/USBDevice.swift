@@ -1,28 +1,54 @@
 import Foundation
 
-struct USBDevice: Identifiable, Equatable {
-    struct Detail: Identifiable, Equatable {
-        let label: String
-        let value: String
-        var id: String { label }
+public struct USBDevice: Identifiable, Equatable {
+    public struct Detail: Identifiable, Equatable {
+        public let label: String
+        public let value: String
+
+        public var id: String { label }
+
+        public init(label: String, value: String) {
+            self.label = label
+            self.value = value
+        }
     }
 
-    let id: String
-    var name: String
-    var subtitle: String
-    var symbol: String
-    var badge: String?
-    var isHub: Bool = false
-    var children: [USBDevice] = []
-    var details: [Detail] = []
+    public let id: String
+    public var name: String
+    public var subtitle: String
+    public var symbol: String
+    public var badge: String?
+    public var isHub: Bool
+    public var children: [USBDevice]
+    public var details: [Detail]
 
-    var isExpandable: Bool {
+    public var isExpandable: Bool {
         !children.isEmpty || !details.isEmpty
+    }
+
+    public init(
+        id: String,
+        name: String,
+        subtitle: String,
+        symbol: String,
+        badge: String? = nil,
+        isHub: Bool = false,
+        children: [USBDevice] = [],
+        details: [Detail] = []
+    ) {
+        self.id = id
+        self.name = name
+        self.subtitle = subtitle
+        self.symbol = symbol
+        self.badge = badge
+        self.isHub = isHub
+        self.children = children
+        self.details = details
     }
 }
 
 extension USBDevice {
-    static let mock: [USBDevice] = [
+    public static let mock: [USBDevice] = [
         USBDevice(
             id: "keyboard",
             name: "MX Keys",

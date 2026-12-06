@@ -1,16 +1,15 @@
-import AppKit
 import Combine
 import Foundation
 
-enum AppearanceMode: String, CaseIterable, Identifiable {
+public enum AppearanceMode: String, CaseIterable, Identifiable {
     case native
     case system
     case light
     case dark
 
-    var id: String { rawValue }
+    public var id: String { rawValue }
 
-    var title: String {
+    public var title: String {
         switch self {
         case .native: return "macOS"
         case .system: return "System"
@@ -21,44 +20,39 @@ enum AppearanceMode: String, CaseIterable, Identifiable {
 }
 
 @MainActor
-final class SettingsStore: ObservableObject {
-    static let defaultPresets = [5, 10, 15]
-    static let minPresetMinutes = 1
-    static let maxPresetMinutes = 120
-    static let defaultSoundName = "Glass"
-    static let soundNames = [
+public final class SettingsStore: ObservableObject {
+    public static let defaultPresets = [5, 10, 15]
+    public static let minPresetMinutes = 1
+    public static let maxPresetMinutes = 120
+    public static let defaultSoundName = "Glass"
+    public static let soundNames = [
         "Glass", "Ping", "Pop", "Tink", "Purr", "Submarine",
         "Basso", "Blow", "Bottle", "Frog", "Funk", "Hero", "Morse", "Sosumi"
     ]
 
-    static var availableSoundNames: [String] {
-        soundNames.filter { NSSound(named: NSSound.Name($0)) != nil }
-    }
-
-    @Published var appearance: AppearanceMode {
+    @Published public var appearance: AppearanceMode {
         didSet {
             defaults.set(appearance.rawValue, forKey: Keys.appearance)
-            applyAppearance()
             onAppearanceChange?()
         }
     }
 
-    var onAppearanceChange: (@MainActor () -> Void)?
+    public var onAppearanceChange: (@MainActor () -> Void)?
 
-    @Published var focusPresets: [Int] {
+    @Published public var focusPresets: [Int] {
         didSet {
             defaults.set(focusPresets, forKey: Keys.focusPresets)
         }
     }
 
-    @Published var completionSound: String {
+    @Published public var completionSound: String {
         didSet {
             defaults.set(completionSound, forKey: Keys.completionSound)
         }
     }
 
     /// Selected preset slot in the settings pane. Transient, never persisted.
-    @Published var activePresetSlot = 0
+    @Published public var activePresetSlot = 0
 
     private enum Keys {
         static let appearance = "Bento.appearance"
@@ -68,7 +62,7 @@ final class SettingsStore: ObservableObject {
 
     private let defaults: UserDefaults
 
-    init(defaults: UserDefaults = .standard) {
+    public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
 
         let storedAppearance = defaults.string(forKey: Keys.appearance)
@@ -81,25 +75,12 @@ final class SettingsStore: ObservableObject {
 
         let storedSound = defaults.string(forKey: Keys.completionSound)
             ?? Self.defaultSoundName
-        self.completionSound = Self.availableSoundNames.contains(storedSound)
+        self.completionSound = Self.soundNames.contains(storedSound)
             ? storedSound
             : Self.defaultSoundName
     }
 
-    func applyAppearance() {
-        Theme.style = appearance == .native ? .native : .bento
-
-        switch appearance {
-        case .native, .system:
-            NSApplication.shared.appearance = nil
-        case .light:
-            NSApplication.shared.appearance = NSAppearance(named: .aqua)
-        case .dark:
-            NSApplication.shared.appearance = NSAppearance(named: .darkAqua)
-        }
-    }
-
-    static func sanitize(_ presets: [Int]) -> [Int] {
+    public static func sanitize(_ presets: [Int]) -> [Int] {
         var result = Array(presets.prefix(3))
         while result.count < 3 {
             result.append(defaultPresets[result.count])
@@ -107,7 +88,7 @@ final class SettingsStore: ObservableObject {
         return result.map { clampedPreset($0) }
     }
 
-    static func clampedPreset(_ minutes: Int) -> Int {
+    public static func clampedPreset(_ minutes: Int) -> Int {
         min(max(minutes, minPresetMinutes), maxPresetMinutes)
     }
 }

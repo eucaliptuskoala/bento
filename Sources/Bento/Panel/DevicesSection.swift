@@ -1,3 +1,4 @@
+import BentoCore
 import SwiftUI
 
 struct DevicesSection: View {

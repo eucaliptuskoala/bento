@@ -1,4 +1,5 @@
 import AppKit
+import BentoCore
 
 @MainActor
 final class SelfTestDelegate: NSObject, NSApplicationDelegate {
@@ -14,7 +15,11 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
         testDefaults = defaults
 
         let settings = SettingsStore(defaults: defaults)
-        let model = AppModel(usb: USBModel(devices: USBDevice.mock), settings: settings)
+        let model = AppModel(
+            usb: USBModel(devices: USBDevice.mock),
+            sleepAssertion: SleepAssertion(),
+            settings: settings
+        )
         self.model = model
 
         let controller = StatusItemController(model: model, animatesPopover: false)

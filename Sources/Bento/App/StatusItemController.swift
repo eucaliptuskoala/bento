@@ -1,4 +1,5 @@
 import AppKit
+import BentoCore
 import SwiftUI
 
 @MainActor
@@ -57,7 +58,9 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             self?.syncContentSize()
         }
         model.settings.onAppearanceChange = { [weak self] in
-            self?.rebuildPanelContent()
+            guard let self else { return }
+            self.model.settings.applyAppearance()
+            self.rebuildPanelContent()
         }
         startRefreshing()
     }

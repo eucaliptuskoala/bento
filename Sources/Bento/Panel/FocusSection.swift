@@ -1,3 +1,4 @@
+import BentoCore
 import SwiftUI
 
 struct FocusSection: View {

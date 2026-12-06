@@ -3,40 +3,49 @@ import Observation
 
 @MainActor
 @Observable
-final class AwakeModel {
-    enum Source {
+public final class AwakeModel {
+    public enum Source: Equatable {
         case manual
         case focus
     }
 
-    var durationMinutes: Int? = 30
-    var remaining: TimeInterval = 0
-    var manualDeadline: Date?
-    var manualInfinite = false
-    var focusActive = false
+    public var durationMinutes: Int? = 30
+    public var remaining: TimeInterval = 0
+    public var manualDeadline: Date?
+    public var manualInfinite = false
+    public var focusActive = false
 
-    static let presets = [15, 30, 60]
+    public static let presets = [15, 30, 60]
 
-    private let assertion = SleepAssertion()
+    private let assertion: any SleepAsserting
+    private let automaticallyTicks: Bool
     private var tickTask: Task<Void, Never>?
 
-    var isOn: Bool {
+    public init(
+        assertion: any SleepAsserting = NoopSleepAssertion(),
+        automaticallyTicks: Bool = true
+    ) {
+        self.assertion = assertion
+        self.automaticallyTicks = automaticallyTicks
+    }
+
+    public var isOn: Bool {
         focusActive || manualActive
     }
 
-    var manualActive: Bool {
+    public var manualActive: Bool {
         manualDeadline != nil || manualInfinite
     }
 
-    var isInfinite: Bool {
+    public var isInfinite: Bool {
         manualInfinite
     }
 
-    var source: Source {
+    public var source: Source {
         manualActive ? .manual : .focus
     }
 
-    var progress: Double {
+    public var progress: Double {
         guard isOn else { return 0 }
         if manualInfinite { return 1 }
         guard manualDeadline != nil, let durationMinutes, durationMinutes > 0 else {
@@ -46,7 +55,7 @@ final class AwakeModel {
         return min(max(remaining / total, 0), 1)
     }
 
-    var statusText: String {
+    public var statusText: String {
         guard isOn else { return "off" }
         if manualInfinite { return "∞" }
         if let manualDeadline {
@@ -55,7 +64,11 @@ final class AwakeModel {
         return "Focus session"
     }
 
-    func toggle() {
+    public var debugAssertionActive: Bool {
+        assertion.isActive
+    }
+
+    public func toggle() {
         if manualActive {
             turnOffManual()
         } else {
@@ -63,16 +76,24 @@ final class AwakeModel {
         }
     }
 
-    func setDuration(_ minutes: Int) {
+    public func setDuration(_ minutes: Int) {
+        setDuration(minutes, at: Date())
+    }
+
+    func setDuration(_ minutes: Int, at now: Date) {
         durationMinutes = minutes
         manualInfinite = false
-        manualDeadline = Date().addingTimeInterval(Double(minutes * 60))
+        manualDeadline = now.addingTimeInterval(Double(minutes * 60))
         remaining = Double(minutes * 60)
         syncAssertion()
         startTicking()
     }
 
-    func setInfinite() {
+    public func setInfinite() {
+        setInfinite(at: Date())
+    }
+
+    func setInfinite(at now: Date) {
         manualInfinite = true
         manualDeadline = nil
         remaining = 0
@@ -80,7 +101,11 @@ final class AwakeModel {
         startTicking()
     }
 
-    func turnOffManual() {
+    public func turnOffManual() {
+        turnOffManual(at: Date())
+    }
+
+    func turnOffManual(at now: Date) {
         manualDeadline = nil
         manualInfinite = false
         remaining = 0
@@ -88,13 +113,17 @@ final class AwakeModel {
         startTicking()
     }
 
-    func setFocusActive(_ active: Bool) {
+    public func setFocusActive(_ active: Bool) {
         focusActive = active
         syncAssertion()
     }
 
-    var debugAssertionActive: Bool {
-        assertion.isActive
+    func advance(to now: Date) {
+        guard let manualDeadline else { return }
+        remaining = max(0, manualDeadline.timeIntervalSince(now))
+        if remaining <= 0 {
+            turnOffManual(at: now)
+        }
     }
 
     private func syncAssertion() {
@@ -108,7 +137,7 @@ final class AwakeModel {
     private func startTicking() {
         tickTask?.cancel()
         tickTask = nil
-        guard manualDeadline != nil else { return }
+        guard automaticallyTicks, manualDeadline != nil else { return }
 
         tickTask = Task { [weak self] in
             while !Task.isCancelled {
@@ -120,11 +149,7 @@ final class AwakeModel {
     }
 
     private func tick() {
-        guard let manualDeadline else { return }
-        remaining = max(0, manualDeadline.timeIntervalSinceNow)
-        if remaining <= 0 {
-            turnOffManual()
-        }
+        advance(to: Date())
     }
 
     deinit {

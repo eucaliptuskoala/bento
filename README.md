@@ -39,6 +39,17 @@ open build/Bento.app
 
 `build-app.sh` assembles the `.app` bundle (required for `LSUIElement`), copies the icon and signs ad-hoc. On Apple Silicon it produces a universal `arm64 + x86_64` binary. The bundle ID is `com.eucaliptuskoala.bento`.
 
+## Tests
+
+```sh
+swift test
+```
+
+The `BentoTests` target covers the pure business logic in `BentoCore`: timer phases and
+formatting, awake deadlines and assertions, settings persistence and preset clamping, panel
+height calculations, USB summaries and the tick-strip scale. These tests are headless and do
+not touch IOKit, `UserDefaults.standard` or the GUI.
+
 ## Using it
 
 - Click the bento mark in the menu bar to open the panel.
@@ -81,9 +92,10 @@ menu bar pill and icon. The app icon can be regenerated with `bash scripts/make-
 .build/debug/Bento --hold-awake 30  # hold an assertion, then release
 ```
 
-The self-test covers the 1–120 minute clamp, settings persistence, live appearance
-switching (including the native glass theme), the settings pane, popover geometry across
-pane changes, adaptive panel height and the actual popover window resize.
+The self-test is the GUI-level complement to the unit tests. It covers the 1–120 minute
+clamp, settings persistence, live appearance switching (including the native glass theme),
+the settings pane, popover geometry across pane changes, adaptive panel height and the
+actual popover window resize.
 
 Check the assertion externally with `pmset -g assertions | grep -i bento`.
 

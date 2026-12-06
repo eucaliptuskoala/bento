@@ -3,42 +3,47 @@ import Observation
 
 @MainActor
 @Observable
-final class PomodoroEngine {
-    enum Phase {
+public final class PomodoroEngine {
+    public enum Phase: Equatable {
         case focus
         case breakTime
     }
 
-    var phase: Phase = .focus
-    var focusMinutes: Int = 25
-    var breakMinutes: Int = 5
-    var remaining: TimeInterval = 25 * 60
-    var isRunning = false
-    var cyclesCompleted = 0
-    var onSessionStateChange: (@MainActor () -> Void)?
-    var onPhaseFinished: (@MainActor (Phase) -> Void)?
+    public var phase: Phase = .focus
+    public var focusMinutes: Int = 25
+    public var breakMinutes: Int = 5
+    public var remaining: TimeInterval = 25 * 60
+    public var isRunning = false
+    public var cyclesCompleted = 0
+    public var onSessionStateChange: (@MainActor () -> Void)?
+    public var onPhaseFinished: (@MainActor (Phase) -> Void)?
 
+    private let automaticallyTicks: Bool
     private var deadline: Date?
     private var tickTask: Task<Void, Never>?
 
-    var totalSeconds: TimeInterval {
+    public init(automaticallyTicks: Bool = true) {
+        self.automaticallyTicks = automaticallyTicks
+    }
+
+    public var totalSeconds: TimeInterval {
         Double((phase == .focus ? focusMinutes : breakMinutes) * 60)
     }
 
-    var elapsedFraction: Double {
+    public var elapsedFraction: Double {
         guard totalSeconds > 0 else { return 0 }
         return min(max(1 - remaining / totalSeconds, 0), 1)
     }
 
-    var isPaused: Bool {
+    public var isPaused: Bool {
         !isRunning && remaining > 0 && remaining < totalSeconds
     }
 
-    var timeText: String {
+    public var timeText: String {
         Self.format(remaining)
     }
 
-    func setDuration(minutes: Int) {
+    public func setDuration(minutes: Int) {
         guard !isRunning && !isPaused else { return }
         let clamped = min(max(minutes, 1), 120)
         focusMinutes = clamped
@@ -46,7 +51,7 @@ final class PomodoroEngine {
         remaining = Double(clamped * 60)
     }
 
-    func toggle() {
+    public func toggle() {
         if isRunning {
             pause()
         } else {
@@ -54,20 +59,28 @@ final class PomodoroEngine {
         }
     }
 
-    func start() {
+    public func start() {
+        start(at: Date())
+    }
+
+    func start(at now: Date) {
         guard remaining > 0 else {
             remaining = totalSeconds
-            start()
+            start(at: now)
             return
         }
         isRunning = true
-        deadline = Date().addingTimeInterval(remaining)
+        deadline = now.addingTimeInterval(remaining)
         startTicking()
         notifyStateChange()
     }
 
-    func pause() {
-        remaining = max(0, deadline?.timeIntervalSinceNow ?? remaining)
+    public func pause() {
+        pause(at: Date())
+    }
+
+    func pause(at now: Date) {
+        remaining = max(0, deadline?.timeIntervalSince(now) ?? remaining)
         isRunning = false
         deadline = nil
         tickTask?.cancel()
@@ -75,7 +88,7 @@ final class PomodoroEngine {
         notifyStateChange()
     }
 
-    func reset() {
+    public func reset() {
         tickTask?.cancel()
         tickTask = nil
         isRunning = false
@@ -85,24 +98,33 @@ final class PomodoroEngine {
         notifyStateChange()
     }
 
-    func resetCycles() {
+    public func resetCycles() {
         cyclesCompleted = 0
     }
 
-    func restartPhase() {
+    public func restartPhase() {
+        restartPhase(at: Date())
+    }
+
+    func restartPhase(at now: Date) {
         tickTask?.cancel()
         tickTask = nil
         isRunning = false
         deadline = nil
         remaining = totalSeconds
-        start()
+        start(at: now)
     }
 
-    func skipPhase() {
-        completePhase(notified: false)
+    public func skipPhase() {
+        skipPhase(at: Date())
+    }
+
+    func skipPhase(at now: Date) {
+        completePhase(notified: false, at: now)
     }
 
     private func startTicking() {
+        guard automaticallyTicks else { return }
         tickTask?.cancel()
         tickTask = Task { [weak self] in
             while !Task.isCancelled {
@@ -114,14 +136,18 @@ final class PomodoroEngine {
     }
 
     private func tick() {
+        advance(to: Date())
+    }
+
+    func advance(to now: Date) {
         guard isRunning, let deadline else { return }
-        remaining = max(0, deadline.timeIntervalSinceNow)
+        remaining = max(0, deadline.timeIntervalSince(now))
         if remaining <= 0 {
-            completePhase()
+            completePhase(at: now)
         }
     }
 
-    private func completePhase(notified: Bool = true) {
+    private func completePhase(notified: Bool = true, at now: Date = Date()) {
         tickTask?.cancel()
         tickTask = nil
         deadline = nil
@@ -132,7 +158,7 @@ final class PomodoroEngine {
             cyclesCompleted += 1
             phase = .breakTime
             remaining = Double(breakMinutes * 60)
-            start()
+            start(at: now)
         case .breakTime:
             phase = .focus
             remaining = Double(focusMinutes * 60)
@@ -149,7 +175,7 @@ final class PomodoroEngine {
         onSessionStateChange?()
     }
 
-    static func format(_ time: TimeInterval) -> String {
+    public static func format(_ time: TimeInterval) -> String {
         let seconds = max(0, Int(ceil(time)))
         if seconds >= 3600 {
             return String(format: "%d:%02d:%02d", seconds / 3600, (seconds % 3600) / 60, seconds % 60)

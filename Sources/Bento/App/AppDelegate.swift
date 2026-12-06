@@ -1,4 +1,5 @@
 import AppKit
+import BentoCore
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -8,9 +9,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private static func makeModel() -> AppModel {
         if ProcessInfo.processInfo.environment["BENTO_DEMO_USB"] == "1" {
-            return AppModel(usb: USBModel(devices: USBDevice.mock))
+            return AppModel(
+                usb: USBModel(devices: USBDevice.mock),
+                sleepAssertion: SleepAssertion(),
+                settings: SettingsStore()
+            )
         }
-        return AppModel()
+        return AppModel(
+            usb: .live(),
+            sleepAssertion: SleepAssertion(),
+            settings: SettingsStore()
+        )
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {

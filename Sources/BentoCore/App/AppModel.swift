@@ -3,18 +3,24 @@ import Observation
 
 @MainActor
 @Observable
-final class AppModel {
-    let pomodoro = PomodoroEngine()
-    let awake = AwakeModel()
-    let usb: USBModel
-    let settings: SettingsStore
-    var expandedDeviceIDs: Set<String> = []
-    var onPhaseFinished: (@MainActor (PomodoroEngine.Phase) -> Void)?
-    var onLayoutChange: (@MainActor () -> Void)?
+public final class AppModel {
+    public let pomodoro = PomodoroEngine()
+    public let awake: AwakeModel
+    public let usb: USBModel
+    public let settings: SettingsStore
+    public var expandedDeviceIDs: Set<String> = []
+    public var onPhaseFinished: (@MainActor (PomodoroEngine.Phase) -> Void)?
+    public var onLayoutChange: (@MainActor () -> Void)?
 
-    init(usb: USBModel? = nil, settings: SettingsStore? = nil) {
-        self.usb = usb ?? .live()
-        self.settings = settings ?? SettingsStore()
+    public init(
+        usb: USBModel,
+        sleepAssertion: any SleepAsserting,
+        settings: SettingsStore
+    ) {
+        self.usb = usb
+        self.settings = settings
+        self.awake = AwakeModel(assertion: sleepAssertion)
+
         pomodoro.onSessionStateChange = { [weak self] in
             guard let self else { return }
             self.awake.setFocusActive(self.pomodoro.phase == .focus && self.pomodoro.isRunning)
@@ -27,11 +33,11 @@ final class AppModel {
         }
     }
 
-    func isExpanded(_ id: String) -> Bool {
+    public func isExpanded(_ id: String) -> Bool {
         expandedDeviceIDs.contains(id)
     }
 
-    func toggleExpansion(_ id: String) {
+    public func toggleExpansion(_ id: String) {
         if expandedDeviceIDs.contains(id) {
             expandedDeviceIDs.remove(id)
         } else {
@@ -41,19 +47,23 @@ final class AppModel {
     }
 }
 
-enum PreviewMode {
+public enum PreviewMode {
     case idle
     case running
     case empty
 }
 
 extension AppModel {
-    static func preview(_ mode: PreviewMode) -> AppModel {
+    public static func preview(_ mode: PreviewMode) -> AppModel {
         let usb = mode == .empty
             ? USBModel(devices: [])
             : USBModel(devices: USBDevice.mock)
         let defaults = UserDefaults(suiteName: "Bento.PreviewDefaults") ?? .standard
-        let model = AppModel(usb: usb, settings: SettingsStore(defaults: defaults))
+        let model = AppModel(
+            usb: usb,
+            sleepAssertion: NoopSleepAssertion(),
+            settings: SettingsStore(defaults: defaults)
+        )
         model.awake.setDuration(30)
         model.awake.remaining = 18 * 60
         model.expandedDeviceIDs = ["hub"]

@@ -3,31 +3,30 @@ import Observation
 
 @MainActor
 @Observable
-final class USBModel {
-    var devices: [USBDevice]
-    var onDevicesChange: (@MainActor () -> Void)?
+public final class USBModel {
+    public var devices: [USBDevice]
+    public var onDevicesChange: (@MainActor () -> Void)?
 
+    private let snapshotProvider: (@MainActor () -> [USBDevice])?
     private var pollTask: Task<Void, Never>?
 
-    init(devices: [USBDevice]) {
+    public init(
+        devices: [USBDevice],
+        snapshot: (@MainActor () -> [USBDevice])? = nil
+    ) {
         self.devices = devices
+        self.snapshotProvider = snapshot
     }
 
-    static func live() -> USBModel {
-        let model = USBModel(devices: USBEnumerator.snapshot())
-        model.startPolling()
-        return model
-    }
-
-    var totalCount: Int {
+    public var totalCount: Int {
         count(in: devices)
     }
 
-    var hubCount: Int {
+    public var hubCount: Int {
         hubs(in: devices)
     }
 
-    var summary: String {
+    public var summary: String {
         guard totalCount > 0 else { return "none" }
         let deviceWord = totalCount == 1 ? "device" : "devices"
         guard hubCount > 0 else { return "\(totalCount) \(deviceWord)" }
@@ -35,14 +34,15 @@ final class USBModel {
         return "\(totalCount) \(deviceWord) · \(hubCount) \(hubWord)"
     }
 
-    func refresh() {
-        let snapshot = USBEnumerator.snapshot()
+    public func refresh() {
+        guard let snapshotProvider else { return }
+        let snapshot = snapshotProvider()
         guard snapshot != devices else { return }
         devices = snapshot
         onDevicesChange?()
     }
 
-    private func startPolling() {
+    public func startPolling() {
         pollTask?.cancel()
         pollTask = Task { [weak self] in
             while !Task.isCancelled {

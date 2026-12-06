@@ -1,4 +1,5 @@
 import AppKit
+import BentoCore
 import UserNotifications
 
 if CommandLine.arguments.contains("--notification-status") {
@@ -59,7 +60,7 @@ if let index = CommandLine.arguments.firstIndex(of: "--hold-awake") {
         ? (Double(CommandLine.arguments[index + 1]) ?? 10)
         : 10
     MainActor.assumeIsolated {
-        let awake = AwakeModel()
+        let awake = AwakeModel(assertion: SleepAssertion())
         awake.setDuration(1)
         print("HOLDING \(Int(seconds))s pid=\(getpid()) assertion=\(awake.debugAssertionActive)")
         RunLoop.main.run(until: Date().addingTimeInterval(seconds))

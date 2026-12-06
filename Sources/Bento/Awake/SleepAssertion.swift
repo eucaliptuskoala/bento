@@ -1,6 +1,7 @@
+import BentoCore
 import IOKit.pwr_mgt
 
-final class SleepAssertion {
+final class SleepAssertion: SleepAsserting {
     private var assertionID: IOPMAssertionID = 0
 
     var isActive: Bool {

@@ -1,4 +1,5 @@
 import AppKit
+import BentoCore
 import SwiftUI
 
 struct FooterView: View {

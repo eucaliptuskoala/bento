@@ -1,3 +1,4 @@
+import BentoCore
 import SwiftUI
 
 struct AwakeSection: View {

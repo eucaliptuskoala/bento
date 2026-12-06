@@ -1,4 +1,5 @@
 import AppKit
+import BentoCore
 import Combine
 import SwiftUI
 
@@ -42,8 +43,8 @@ struct TickStrip: View {
                 DragGesture(minimumDistance: 0)
                     .onChanged { value in
                         guard isInteractive else { return }
-                        let fraction = min(max(value.location.x / max(proxy.size.width, 1), 0), 1)
-                        let minutes = Int((1 + fraction * 119).rounded())
+                        let fraction = Double(value.location.x / max(proxy.size.width, 1))
+                        let minutes = TickScale.minutes(forFraction: fraction)
                         guard minutes != scrub.lastMinute else { return }
                         scrub.lastMinute = minutes
                         NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
