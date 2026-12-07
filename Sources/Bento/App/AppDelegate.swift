@@ -5,7 +5,17 @@ import BentoCore
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let model = AppDelegate.makeModel()
     private var statusController: StatusItemController?
+    private var updaterController: UpdaterController?
     private var hotKeyManager: HotKeyManager?
+
+    private static func makeUpdaterController() -> UpdaterController? {
+        guard Bundle.main.bundleURL.pathExtension == "app",
+              Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") != nil,
+              Bundle.main.object(forInfoDictionaryKey: "SUPublicEDKey") != nil else {
+            return nil
+        }
+        return UpdaterController()
+    }
 
     private static func makeModel() -> AppModel {
         if ProcessInfo.processInfo.environment["BENTO_DEMO_USB"] == "1" {
@@ -27,7 +37,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         model.settings.applyAppearance()
         NotificationService.shared.prepare()
-        statusController = StatusItemController(model: model)
+        updaterController = Self.makeUpdaterController()
+        statusController = StatusItemController(
+            model: model,
+            onCheckForUpdates: updaterController == nil ? nil : { [weak self] in
+                self?.updaterController?.checkForUpdates()
+            }
+        )
 
         model.onPhaseFinished = { [weak self] phase in
             self?.handlePhaseFinished(phase)

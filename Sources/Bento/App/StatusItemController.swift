@@ -65,6 +65,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     private let popover = NSPopover()
     private let stablePopover: Bool
     private let animatesPopover: Bool
+    private let onCheckForUpdates: (() -> Void)?
     private let paneState = PaneState()
     private let sampler = ScreenColorSampler()
     private let toast = ColorToastController()
@@ -73,10 +74,16 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     private var lastKey: String?
     private var isPickingColor = false
 
-    init(model: AppModel, stablePopover: Bool = false, animatesPopover: Bool = true) {
+    init(
+        model: AppModel,
+        stablePopover: Bool = false,
+        animatesPopover: Bool = true,
+        onCheckForUpdates: (() -> Void)? = nil
+    ) {
         self.model = model
         self.stablePopover = stablePopover
         self.animatesPopover = animatesPopover
+        self.onCheckForUpdates = onCheckForUpdates
         self.statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         super.init()
         configure()
@@ -440,6 +447,14 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             keyEquivalent: ","
         )
         settingsItem.target = self
+        if onCheckForUpdates != nil {
+            let updatesItem = menu.addItem(
+                withTitle: "Check for Updates…",
+                action: #selector(checkForUpdatesFromMenu),
+                keyEquivalent: ""
+            )
+            updatesItem.target = self
+        }
         menu.addItem(
             withTitle: "About Bento",
             action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)),
@@ -468,6 +483,13 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         // Let menu tracking finish before starting the system sampler.
         DispatchQueue.main.async { [weak self] in
             self?.pickColorFromHotKey()
+        }
+    }
+
+    @objc private func checkForUpdatesFromMenu() {
+        // Let menu tracking finish before Sparkle presents its window.
+        DispatchQueue.main.async { [weak self] in
+            self?.onCheckForUpdates?()
         }
     }
 }

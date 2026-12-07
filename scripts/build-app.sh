@@ -14,13 +14,22 @@ else
 fi
 
 rm -rf "$APP"
-mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Frameworks"
 cp "$BIN" "$APP/Contents/MacOS/Bento"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 if [ -f Resources/AppIcon.icns ]; then
     cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 fi
+
+FRAMEWORK="$(dirname "$BIN")/Sparkle.framework"
+if [ ! -d "$FRAMEWORK" ]; then
+    echo "Missing $FRAMEWORK; run swift build first" >&2
+    exit 1
+fi
+cp -R "$FRAMEWORK" "$APP/Contents/Frameworks/Sparkle.framework"
+
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 codesign --force --sign - "$APP"
+codesign --verify --deep --strict "$APP"
 
 echo "Built $APP"

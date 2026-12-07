@@ -6,6 +6,9 @@ let package = Package(
     platforms: [
         .macOS(.v14)
     ],
+    dependencies: [
+        .package(url: "https://github.com/sparkle-project/Sparkle", from: "2.10.1")
+    ],
     targets: [
         .target(
             name: "BentoCore",
@@ -13,8 +16,14 @@ let package = Package(
         ),
         .executableTarget(
             name: "Bento",
-            dependencies: ["BentoCore"],
-            path: "Sources/Bento"
+            dependencies: [
+                "BentoCore",
+                .product(name: "Sparkle", package: "Sparkle")
+            ],
+            path: "Sources/Bento",
+            linkerSettings: [
+                .unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])
+            ]
         ),
         .testTarget(
             name: "BentoTests",

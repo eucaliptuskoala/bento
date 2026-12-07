@@ -24,4 +24,6 @@ for size in 16 32 128 256 512; do
 done
 
 iconutil -c icns "$ICONSET" -o Resources/AppIcon.icns
-echo "Wrote Resources/AppIcon.icns"
+mkdir -p docs
+sips -z 512 512 "$OUT/AppIcon-1024.png" --out docs/icon.png >/dev/null
+echo "Wrote Resources/AppIcon.icns and docs/icon.png"
