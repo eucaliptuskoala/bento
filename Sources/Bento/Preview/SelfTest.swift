@@ -121,6 +121,16 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
         if settings.glassOpacity != 0 {
             failures.append("glass opacity should default to zero")
         }
+        if settings.activeSettingsTab != .system {
+            failures.append("settings should open on the system tab")
+        }
+
+        settings.activeSettingsTab = .focusTimer
+        let reloadedTab = SettingsStore(defaults: defaults)
+        if reloadedTab.activeSettingsTab != .system {
+            failures.append("settings tab should not persist")
+        }
+        settings.activeSettingsTab = .system
 
         settings.showPanelOnLaunch = true
         settings.glassOpacity = 0.5
@@ -376,6 +386,9 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
         if abs(controller.debugPopoverSize.height - PanelMetrics.settingsHeight) > 1 {
             failures.append("unexpected settings pane size: \(controller.debugPopoverSize)")
         }
+        if abs(PanelMetrics.settingsHeight - 392) > 0.5 {
+            failures.append("settings pane should be 392 points tall")
+        }
         checkPopoverGeometry(
             controller,
             contentOrigin: startContent.origin,
@@ -383,12 +396,18 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
             context: "settings pane"
         )
 
-        // Switching the theme from inside settings must keep the pane in place.
+        // Switching the theme from inside settings must keep the pane and its
+        // selected tab in place.
+        model.settings.activeSettingsTab = .appearance
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
         let previousAppearance = model.settings.appearance
         model.settings.appearance = .native
         RunLoop.main.run(until: Date().addingTimeInterval(0.3))
         if !controller.debugIsSettingsPane {
             failures.append("settings pane closed during a theme switch")
+        }
+        if model.settings.activeSettingsTab != .appearance {
+            failures.append("theme switch reset the settings tab")
         }
         if abs(controller.debugPopoverSize.height - PanelMetrics.settingsHeight) > 1 {
             failures.append("settings pane resized during a theme switch")
@@ -400,6 +419,7 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
             context: "settings theme switch"
         )
         model.settings.appearance = previousAppearance
+        model.settings.activeSettingsTab = .system
         RunLoop.main.run(until: Date().addingTimeInterval(0.3))
 
         controller.showPanel()

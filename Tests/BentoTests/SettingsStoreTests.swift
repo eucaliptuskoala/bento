@@ -94,6 +94,26 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertEqual(reloaded.activePresetSlot, 0)
     }
 
+    func testSettingsTabIsTransient() {
+        let (defaults, name) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: name) }
+
+        let store = SettingsStore(defaults: defaults)
+        XCTAssertEqual(store.activeSettingsTab, .system)
+
+        store.activeSettingsTab = .focusTimer
+
+        let reloaded = SettingsStore(defaults: defaults)
+        XCTAssertEqual(reloaded.activeSettingsTab, .system)
+    }
+
+    func testSettingsTabTitles() {
+        XCTAssertEqual(SettingsTab.allCases, [.system, .appearance, .focusTimer])
+        XCTAssertEqual(SettingsTab.system.title, "system")
+        XCTAssertEqual(SettingsTab.appearance.title, "appearance")
+        XCTAssertEqual(SettingsTab.focusTimer.title, "focus timer")
+    }
+
     func testAppearanceChangeCallback() {
         let (defaults, name) = makeDefaults()
         defer { defaults.removePersistentDomain(forName: name) }

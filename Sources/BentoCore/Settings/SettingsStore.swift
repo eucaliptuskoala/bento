@@ -15,6 +15,22 @@ public enum AppearanceMode: String, CaseIterable, Identifiable {
     }
 }
 
+public enum SettingsTab: String, CaseIterable, Identifiable {
+    case system
+    case appearance
+    case focusTimer
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .system: return "system"
+        case .appearance: return "appearance"
+        case .focusTimer: return "focus timer"
+        }
+    }
+}
+
 @MainActor
 public final class SettingsStore: ObservableObject {
     public static let defaultPresets = [5, 10, 15]
@@ -70,6 +86,10 @@ public final class SettingsStore: ObservableObject {
 
     /// Selected preset slot in the settings pane. Transient, never persisted.
     @Published public var activePresetSlot = 0
+
+    /// Selected settings tab. Transient so it survives the appearance-driven
+    /// view rebuild without leaking into the next launch.
+    @Published public var activeSettingsTab: SettingsTab = .system
 
     private enum Keys {
         static let appearance = "Bento.appearance"

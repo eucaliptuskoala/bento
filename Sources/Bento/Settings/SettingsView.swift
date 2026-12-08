@@ -8,19 +8,23 @@ struct SettingsView: View {
     let updater: UpdaterSettingsModel?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            GeneralSettingsSection(settings: settings, loginItem: loginItem)
-            Hairline()
+        switch settings.activeSettingsTab {
+        case .system:
+            VStack(alignment: .leading, spacing: 20) {
+                GeneralSettingsSection(settings: settings, loginItem: loginItem)
 
+                if let updater {
+                    Hairline()
+                    UpdatesSettingsSection(updater: updater)
+                }
+            }
+        case .appearance:
             AppearanceSection(settings: settings)
-            Hairline()
-            FocusPresetsSection(settings: settings)
-            Hairline()
-            SoundSection(settings: settings)
-
-            if let updater {
+        case .focusTimer:
+            VStack(alignment: .leading, spacing: 20) {
+                FocusPresetsSection(settings: settings)
                 Hairline()
-                UpdatesSettingsSection(updater: updater)
+                SoundSection(settings: settings)
             }
         }
     }
@@ -32,7 +36,7 @@ private struct GeneralSettingsSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            SectionHeader("GENERAL")
+            SectionHeader("STARTUP")
             Spacer().frame(height: 10)
 
             if let loginItem {
@@ -84,7 +88,7 @@ private struct AppearanceSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            SectionHeader("APPEARANCE")
+            SectionHeader("STYLE")
             Spacer().frame(height: 10)
 
             HStack(spacing: 8) {

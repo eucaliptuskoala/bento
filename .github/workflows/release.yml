@@ -76,16 +76,17 @@ jobs:
 
           Requires macOS 14 Sonoma or newer. The build is universal (Apple Silicon and Intel).
 
-          ## What's new in 0.7.0
+          ## What's new in 0.7.1
 
-          - **Launch at login** through macOS Login Items, with an approval link when macOS asks.
-          - **Show panel on launch** is now a setting and stays off by default.
-          - **Settings → Updates** with an automatic-check toggle, **check now**, the current
-            version and the last check time.
-          - Appearance is now just **macOS** (system glass) and **Bento** (paper); both follow
-            the system light/dark setting.
-          - A **glass opacity** slider for the macOS appearance.
-          - Settings scrolls instead of clipping, and the new controls have VoiceOver labels.
+          - **Settings are split into three tabs**: **system**, **appearance** and **focus timer**.
+          - Settings now use the same **392 px** height as the panel instead of 420 px, so
+            switching panes no longer changes the window height.
+          - **system** holds launch at login, show panel on launch and updates; **appearance**
+            holds the macOS/Bento style and the glass opacity; **focus timer** holds the three
+            presets and the completion sound.
+          - The selected tab survives an appearance switch but is not persisted between launches.
+          - Settings still scroll when content grows, for example while macOS asks for login
+            item approval.
 
           ## Updates
 
