@@ -76,14 +76,30 @@ jobs:
 
           Requires macOS 14 Sonoma or newer. The build is universal (Apple Silicon and Intel).
 
-          ## What's new in 0.7.2
+          ## What's new in 0.8.0
 
-          - **Settings → appearance now has a theme choice**: **system**, **light** or **dark**.
-          - **system** follows macOS. **light** and **dark** force that appearance for the
-            whole app: panel, settings, color picker, toast and update window.
-          - The theme is independent of the macOS/Bento style and is saved across launches.
-          - Settings still keep the 392 px height, the three tabs and the glass opacity slider
-            from 0.7.1.
+          - **USB eject**: every connected USB storage volume now has an eject button,
+            and **eject all** unmounts every external USB disk safely. Bento uses
+            DiskArbitration without force, so a disk that is still in use is reported
+            instead of being ripped out. The system disk, your home volume and the
+            volume Bento runs from are never offered.
+          - **USB notifications**: connecting and disconnecting devices now posts one
+            grouped notification per polling cycle. Startup and wake bursts are
+            suppressed, and Bento's own eject does not produce a false disconnect.
+          - **Notification fallback**: if macOS notifications are denied or unavailable,
+            messages appear as a banner inside the open panel or as a small toast below
+            the menu bar. **Settings → system** shows the denial hint with a direct link
+            to Notification settings.
+          - **Break lengths**: configure the short break (1–60 min), the long break
+            (1–120 min) and how many focus cycles come before a long break (2–8).
+            Long breaks are never shorter than short breaks.
+          - **Auto-start focus**: an optional toggle starts the next focus session
+            automatically when a break ends. Breaks still start on their own.
+          - **Extend +5**: add five minutes to a running or paused focus or break.
+          - **Awake until**: keep the Mac awake until a chosen time. A time that already
+            passed means tomorrow, shown as `until tomorrow 18:00`.
+          - Settings keep the 392 px three-tab layout from 0.7.1; the new break controls
+            live under **focus timer**.
 
           ## Updates
 

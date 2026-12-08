@@ -56,6 +56,13 @@ struct PanelView: View {
 
             DevicesSection(model: model)
 
+            if let notice = model.notice {
+                Spacer().frame(height: 10)
+                PanelNoticeBanner(notice: notice) {
+                    model.clearNotice()
+                }
+            }
+
             Spacer(minLength: 10)
 
             FooterView(
@@ -70,5 +77,52 @@ struct PanelView: View {
             alignment: .topLeading
         )
         .background(BentoSurface())
+    }
+}
+
+private struct PanelNoticeBanner: View {
+    let notice: PanelNotice
+    let onDismiss: () -> Void
+
+    var body: some View {
+        HStack(spacing: 9) {
+            Image(systemName: notice.symbol)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(Palette.persimmon)
+                .frame(width: 20)
+
+            VStack(alignment: .leading, spacing: 1) {
+                Text(notice.title)
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(Palette.ink)
+                    .lineLimit(1)
+                Text(notice.body)
+                    .font(Typo.caption)
+                    .foregroundStyle(Palette.secondary)
+                    .lineLimit(2)
+            }
+
+            Spacer(minLength: 4)
+
+            Button(action: onDismiss) {
+                Image(systemName: "xmark")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(Palette.secondary)
+                    .frame(width: 18, height: 18)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Dismiss notification")
+        }
+        .padding(.horizontal, 10)
+        .frame(height: 48)
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(Palette.card)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .stroke(Palette.hairline, lineWidth: 0.5)
+        )
     }
 }

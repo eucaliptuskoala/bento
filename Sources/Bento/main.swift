@@ -83,6 +83,18 @@ if CommandLine.arguments.contains("--usb-dump") {
     exit(0)
 }
 
+if CommandLine.arguments.contains("--volume-dump") {
+    let devices = USBEnumerator.snapshot()
+    let volumes = USBVolumeEnumerator.snapshot()
+    print("USB devices=\(devices.count) volumes=\(volumes.count)")
+    for volume in volumes {
+        let deviceID = USBVolumeMatcher.deviceID(for: volume, in: devices)
+        print("- \(volume.name) \(volume.id) disk=\(volume.wholeDiskBSDName) device=\(deviceID ?? "unmatched")")
+        print("  path=\(volume.devicePath)")
+    }
+    exit(0)
+}
+
 if let index = CommandLine.arguments.firstIndex(of: "--hold-awake") {
     let seconds = CommandLine.arguments.indices.contains(index + 1)
         ? (Double(CommandLine.arguments[index + 1]) ?? 10)

@@ -5,6 +5,7 @@ struct SettingsPaneView: View {
     @ObservedObject var settings: SettingsStore
     let loginItem: LoginItemModel?
     let updater: UpdaterSettingsModel?
+    @ObservedObject var notifications: NotificationService
     let onBack: () -> Void
 
     var body: some View {
@@ -26,7 +27,8 @@ struct SettingsPaneView: View {
                 SettingsView(
                     settings: settings,
                     loginItem: loginItem,
-                    updater: updater
+                    updater: updater,
+                    notifications: notifications
                 )
                 .padding(.trailing, 2)
                 .padding(.bottom, 4)

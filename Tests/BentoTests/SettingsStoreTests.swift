@@ -23,6 +23,10 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertEqual(store.activePresetSlot, 0)
         XCTAssertFalse(store.showPanelOnLaunch)
         XCTAssertEqual(store.glassOpacity, 0)
+        XCTAssertEqual(store.breakMinutes, 5)
+        XCTAssertEqual(store.longBreakMinutes, 15)
+        XCTAssertEqual(store.longBreakEvery, 4)
+        XCTAssertFalse(store.autoStartFocus)
     }
 
     func testSettingsPersist() {
@@ -218,5 +222,88 @@ final class SettingsStoreTests: XCTestCase {
         let store = SettingsStore(defaults: defaults)
         XCTAssertEqual(store.glassOpacity, 1)
         XCTAssertEqual(defaults.double(forKey: "Bento.glassOpacity"), 1, accuracy: 0.0001)
+    }
+
+    func testBreakSettingsPersist() {
+        let (defaults, name) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: name) }
+
+        let store = SettingsStore(defaults: defaults)
+        store.breakMinutes = 8
+        store.longBreakMinutes = 25
+        store.longBreakEvery = 3
+        store.autoStartFocus = true
+
+        let reloaded = SettingsStore(defaults: defaults)
+        XCTAssertEqual(reloaded.breakMinutes, 8)
+        XCTAssertEqual(reloaded.longBreakMinutes, 25)
+        XCTAssertEqual(reloaded.longBreakEvery, 3)
+        XCTAssertTrue(reloaded.autoStartFocus)
+    }
+
+    func testBreakSettingsClamp() {
+        let (defaults, name) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: name) }
+
+        let store = SettingsStore(defaults: defaults)
+        store.breakMinutes = 0
+        XCTAssertEqual(store.breakMinutes, 1)
+
+        store.breakMinutes = 99
+        XCTAssertEqual(store.breakMinutes, 60)
+
+        store.longBreakMinutes = 1
+        XCTAssertEqual(store.longBreakMinutes, 60)
+
+        store.longBreakMinutes = 500
+        XCTAssertEqual(store.longBreakMinutes, 120)
+
+        store.longBreakEvery = 1
+        XCTAssertEqual(store.longBreakEvery, 2)
+
+        store.longBreakEvery = 99
+        XCTAssertEqual(store.longBreakEvery, 8)
+    }
+
+    func testShortBreakRaisesTheLongBreakFloor() {
+        let (defaults, name) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: name) }
+
+        let store = SettingsStore(defaults: defaults)
+        store.breakMinutes = 12
+        XCTAssertEqual(store.longBreakMinutes, 15)
+
+        store.breakMinutes = 20
+        XCTAssertEqual(store.longBreakMinutes, 20)
+    }
+
+    func testStoredBreakSettingsAreClampedOnLoad() {
+        let (defaults, name) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: name) }
+
+        defaults.set(0, forKey: "Bento.breakMinutes")
+        defaults.set(0, forKey: "Bento.longBreakMinutes")
+        defaults.set(1, forKey: "Bento.longBreakEvery")
+
+        let store = SettingsStore(defaults: defaults)
+        XCTAssertEqual(store.breakMinutes, 1)
+        XCTAssertEqual(store.longBreakMinutes, 1)
+        XCTAssertEqual(store.longBreakEvery, 2)
+    }
+
+    func testFocusSettingsCallbackFiresForEveryBreakSetting() {
+        let (defaults, name) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: name) }
+
+        let store = SettingsStore(defaults: defaults)
+        var changes = 0
+        store.onFocusSettingsChange = { changes += 1 }
+
+        store.breakMinutes = 7
+        store.longBreakMinutes = 20
+        store.longBreakEvery = 3
+        store.autoStartFocus = true
+
+        XCTAssertGreaterThanOrEqual(changes, 4)
     }
 }

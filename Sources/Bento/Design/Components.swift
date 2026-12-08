@@ -143,10 +143,11 @@ struct IconTile: View {
 
 struct CycleDots: View {
     let completed: Int
+    var total: Int = 4
 
     var body: some View {
         HStack(spacing: 4) {
-            ForEach(0..<4, id: \.self) { index in
+            ForEach(0..<max(total, 1), id: \.self) { index in
                 Circle()
                     .fill(index < completed ? Palette.persimmon : Palette.hairline)
                     .frame(width: 3, height: 3)

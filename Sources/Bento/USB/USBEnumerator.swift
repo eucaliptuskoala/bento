@@ -104,7 +104,8 @@ enum USBEnumerator {
             productID: uint16(entry, "idProduct"),
             locationID: uint32(entry, "locationID"),
             speed: integer(entry, "Device Speed"),
-            classCode: integer(entry, "bDeviceClass") ?? 0
+            classCode: integer(entry, "bDeviceClass") ?? 0,
+            registryPath: registryPath(of: entry)
         )
     }
 
@@ -133,6 +134,13 @@ enum USBEnumerator {
         }
 
         return result
+    }
+
+    private static func registryPath(of entry: io_registry_entry_t) -> String? {
+        guard let path = IORegistryEntryCopyPath(entry, kIOServicePlane) else {
+            return nil
+        }
+        return path.takeRetainedValue() as String
     }
 
     private static func registryName(_ entry: io_registry_entry_t) -> String? {
@@ -180,6 +188,7 @@ private struct Record {
     let locationID: UInt32?
     let speed: Int?
     let classCode: Int
+    let registryPath: String?
 
     var deviceID: String {
         if let locationID, locationID != 0 {
@@ -263,7 +272,8 @@ private struct Record {
             badge: badge,
             isHub: classCode == 9,
             children: children,
-            details: details
+            details: details,
+            registryPath: registryPath
         )
     }
 }

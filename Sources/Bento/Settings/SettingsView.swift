@@ -6,12 +6,17 @@ struct SettingsView: View {
     @ObservedObject var settings: SettingsStore
     let loginItem: LoginItemModel?
     let updater: UpdaterSettingsModel?
+    @ObservedObject var notifications: NotificationService
 
     var body: some View {
         switch settings.activeSettingsTab {
         case .system:
             VStack(alignment: .leading, spacing: 20) {
                 GeneralSettingsSection(settings: settings, loginItem: loginItem)
+
+                if notifications.isDenied {
+                    NotificationDeniedHint(notifications: notifications)
+                }
 
                 if let updater {
                     Hairline()
@@ -23,6 +28,8 @@ struct SettingsView: View {
         case .focusTimer:
             VStack(alignment: .leading, spacing: 20) {
                 FocusPresetsSection(settings: settings)
+                Hairline()
+                BreaksSection(settings: settings)
                 Hairline()
                 SoundSection(settings: settings)
             }
@@ -227,6 +234,173 @@ private struct FocusPresetsSection: View {
         guard presets[index] != clamped else { return }
         presets[index] = clamped
         settings.focusPresets = presets
+    }
+}
+
+private struct BreaksSection: View {
+    @ObservedObject var settings: SettingsStore
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SectionHeader("BREAKS", trailing: "short + long")
+            Spacer().frame(height: 10)
+
+            NumberStepperRow(
+                title: "short break",
+                value: settings.breakMinutes,
+                unit: "min",
+                range: SettingsStore.minBreakMinutes...SettingsStore.maxBreakMinutes
+            ) { minutes in
+                settings.breakMinutes = minutes
+            }
+
+            Spacer().frame(height: 8)
+
+            NumberStepperRow(
+                title: "long break",
+                value: settings.longBreakMinutes,
+                unit: "min",
+                range: settings.breakMinutes...SettingsStore.maxLongBreakMinutes
+            ) { minutes in
+                settings.longBreakMinutes = minutes
+            }
+
+            Spacer().frame(height: 8)
+
+            NumberStepperRow(
+                title: "long break every",
+                value: settings.longBreakEvery,
+                unit: "cycles",
+                range: SettingsStore.minLongBreakEvery...SettingsStore.maxLongBreakEvery
+            ) { cycles in
+                settings.longBreakEvery = cycles
+            }
+
+            Spacer().frame(height: 12)
+
+            SettingsToggleRow(
+                title: "Auto-start focus after break",
+                isOn: $settings.autoStartFocus,
+                accessibilityLabel: "Start the next focus session automatically after a break"
+            )
+        }
+    }
+}
+
+private struct NumberStepperRow: View {
+    let title: String
+    let value: Int
+    let unit: String
+    let range: ClosedRange<Int>
+    let onChange: (Int) -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(title)
+                .font(Typo.body)
+                .foregroundStyle(Palette.ink)
+
+            Spacer(minLength: 8)
+
+            StepButton(
+                symbol: "minus",
+                enabled: value > range.lowerBound,
+                accessibilityLabel: "Decrease \(title)"
+            ) {
+                onChange(max(value - 1, range.lowerBound))
+            }
+
+            Text("\(value)")
+                .font(Typo.monoSmall)
+                .foregroundStyle(Palette.ink)
+                .frame(minWidth: 22)
+                .multilineTextAlignment(.trailing)
+
+            Text(unit)
+                .font(Typo.caption)
+                .foregroundStyle(Palette.secondary)
+                .frame(width: unit == "min" ? 22 : 38, alignment: .leading)
+
+            StepButton(
+                symbol: "plus",
+                enabled: value < range.upperBound,
+                accessibilityLabel: "Increase \(title)"
+            ) {
+                onChange(min(value + 1, range.upperBound))
+            }
+        }
+        .frame(height: 24)
+    }
+}
+
+private struct StepButton: View {
+    let symbol: String
+    let enabled: Bool
+    let accessibilityLabel: String
+    let action: () -> Void
+
+    @StateObject private var hover = HoverState()
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 9, weight: .bold))
+                .foregroundStyle(
+                    enabled
+                        ? (hover.isHovering ? Palette.persimmon : Palette.secondary)
+                        : Palette.hairline
+                )
+                .frame(width: 20, height: 20)
+                .background(
+                    Circle().fill(
+                        enabled && hover.isHovering ? Palette.selection : Color.clear
+                    )
+                )
+                .overlay(
+                    Circle().stroke(Palette.hairline, lineWidth: 0.5)
+                )
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+        .onHover { hover.isHovering = $0 }
+        .accessibilityLabel(accessibilityLabel)
+    }
+}
+
+private struct NotificationDeniedHint: View {
+    @ObservedObject var notifications: NotificationService
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 6) {
+                Image(systemName: "bell.slash")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(Palette.persimmon)
+                Text("Notifications are off")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Palette.ink)
+            }
+
+            Text("Bento will show USB and timer messages inside the panel instead.")
+                .font(Typo.caption)
+                .foregroundStyle(Palette.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            ActionText(title: "open notification settings", color: Palette.persimmon) {
+                notifications.openSystemSettings()
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .fill(Palette.card)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .stroke(Palette.hairline, lineWidth: 0.5)
+        )
     }
 }
 

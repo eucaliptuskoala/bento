@@ -122,4 +122,73 @@ final class AwakeModelTests: XCTestCase {
         model.setDuration(15, at: start)
         XCTAssertTrue(model.statusText.hasPrefix("until "))
     }
+
+    func testScheduledUntilKeepsThePreviousPresetDuration() {
+        let assertion = FakeSleepAssertion()
+        let model = AwakeModel(assertion: assertion, automaticallyTicks: false)
+        let now = Date()
+        let target = Calendar.current.date(
+            byAdding: .hour,
+            value: 2,
+            to: now
+        )!
+
+        model.setUntil(target, at: now)
+
+        XCTAssertTrue(model.isOn)
+        XCTAssertTrue(model.isScheduled)
+        XCTAssertTrue(assertion.isActive)
+        XCTAssertEqual(model.durationMinutes, 30)
+        XCTAssertEqual(model.remaining, 7_200, accuracy: 2)
+        XCTAssertEqual(model.progress, 1, accuracy: 0.001)
+
+        model.advance(to: now.addingTimeInterval(3_600))
+        XCTAssertEqual(model.progress, 0.5, accuracy: 0.001)
+    }
+
+    func testPastUntilTimeMeansTomorrow() {
+        let assertion = FakeSleepAssertion()
+        let model = AwakeModel(assertion: assertion, automaticallyTicks: false)
+        let now = Date()
+        let past = now.addingTimeInterval(-60)
+
+        model.setUntil(past, at: now)
+
+        XCTAssertTrue(model.isScheduled)
+        XCTAssertTrue(model.manualActive)
+        XCTAssertGreaterThan(model.manualDeadline ?? now, now)
+        let interval = model.manualDeadline?.timeIntervalSince(now) ?? 0
+        XCTAssertGreaterThan(interval, 23 * 3_600)
+        XCTAssertLessThanOrEqual(interval, 24 * 3_600)
+        XCTAssertTrue(
+            model.statusText.hasPrefix("until "),
+            "unexpected status: \(model.statusText)"
+        )
+    }
+
+    func testScheduledStatusMentionsTomorrowWhenNeeded() {
+        let model = AwakeModel(automaticallyTicks: false)
+        let now = Date()
+        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: now)!
+
+        model.setUntil(tomorrow, at: now)
+
+        XCTAssertTrue(
+            model.statusText.hasPrefix("until tomorrow "),
+            "unexpected status: \(model.statusText)"
+        )
+    }
+
+    func testTurningOffAScheduleReleasesTheAssertion() {
+        let assertion = FakeSleepAssertion()
+        let model = AwakeModel(assertion: assertion, automaticallyTicks: false)
+
+        model.setUntil(Date().addingTimeInterval(3_600), at: Date())
+        XCTAssertTrue(assertion.isActive)
+
+        model.turnOffManual()
+        XCTAssertFalse(model.isOn)
+        XCTAssertFalse(model.isScheduled)
+        XCTAssertFalse(assertion.isActive)
+    }
 }

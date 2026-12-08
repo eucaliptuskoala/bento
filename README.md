@@ -16,19 +16,21 @@ One quiet menu bar app for focus, sleep, USB and color.
 Bento merges four small utilities into a single compact panel:
 
 - **Focus** — a deadline-based Pomodoro with a scrubbable 1–120 minute tick strip,
-  configurable presets and cycle dots.
-- **Awake** — a real `IOPMAssertion` that keeps the Mac awake, manually or for the duration of a focus session.
-- **Devices** — live IOKit USB enumeration with hubs, speeds, serial numbers and port details.
+  configurable presets, short and long breaks, auto-start and an extend control.
+- **Awake** — a real `IOPMAssertion` that keeps the Mac awake, manually, until a chosen
+  time, or for the duration of a focus session.
+- **Devices** — live IOKit USB enumeration with hubs, speeds, serial numbers and port
+  details, plus safe eject for USB storage and connect/disconnect notifications.
 - **Color** — a screen color picker with the system loupe, HEX/RGB/HSL output and the last
   eight colors kept between launches.
 
 The panel starts at 344×392 when no USB devices are connected, grows with the device list
-up to 344×518 and then scrolls. The default visual language is paper and ink: warm neutrals,
-hairline rules, ultralight timer digits and one persimmon accent. An optional macOS
-appearance drops the paper and lets the popover's Liquid Glass surface show through, while
-keeping Bento's own controls and layout. Either style can follow the system light/dark
-setting or be forced to light or dark, and the macOS style has a glass opacity slider for
-a clearer or more solid surface.
+up to 344×518, adds 58 points for an in-panel notice and then scrolls. The default visual
+language is paper and ink: warm neutrals, hairline rules, ultralight timer digits and one
+persimmon accent. An optional macOS appearance drops the paper and lets the popover's
+Liquid Glass surface show through, while keeping Bento's own controls and layout. Either
+style can follow the system light/dark setting or be forced to light or dark, and the
+macOS style has a glass opacity slider for a clearer or more solid surface.
 
 ## Screens
 
@@ -49,6 +51,11 @@ a clearer or more solid surface.
   <img src="docs/panel-dark.png" width="300" alt="Bento panel in dark mode">
 </p>
 <p align="center"><sub>Color picker and the dark panel</sub></p>
+
+<p align="center">
+  <img src="docs/panel-notice.png" width="320" alt="Bento panel with a fallback USB notice">
+</p>
+<p align="center"><sub>A fallback notice inside the panel when macOS notifications are off</sub></p>
 
 ## Requirements
 
@@ -92,12 +99,13 @@ open build/Bento.app
 swift test
 ```
 
-The `BentoTests` target covers the pure business logic in `BentoCore`: timer phases and
-formatting, awake deadlines and assertions, settings persistence and preset clamping, panel
-height calculations, USB summaries, the tick-strip scale, color parsing/formatting and the
-persisted color history. The suite also checks that `Resources/Info.plist` has the Sparkle
-feed URL and a valid EdDSA public key. These tests are headless and do not touch IOKit,
-`UserDefaults.standard` or the GUI.
+The `BentoTests` target covers the pure business logic in `BentoCore`: timer phases,
+long/short breaks, extend, awake deadlines and assertions, awake until, settings
+persistence and clamping, panel height calculations including notices, USB summaries,
+volume matching and protected volumes, connect/disconnect diffing, the tick-strip scale,
+color parsing/formatting and the persisted color history. The suite also checks that
+`Resources/Info.plist` has the Sparkle feed URL and a valid EdDSA public key. These tests
+are headless and do not touch IOKit, `UserDefaults.standard` or the GUI.
 
 GitHub Actions runs `swift test`, builds the universal app, runs the GUI self-test and
 uploads the app and rendered previews on every push and pull request.
@@ -109,13 +117,28 @@ uploads the app and rendered previews on every push and pull request.
 - The focus timer runs from 1 to 120 minutes. Scrub the tick strip or pick one of the
   three presets. Presets default to 5/10/15 minutes. In settings, pick a preset slot and
   scrub the single tick strip below to change it; a new session still starts at
-  25 minutes. During a session the `⋯` menu offers skip phase and reset cycles.
+  25 minutes. During a session the `⋯` menu offers skip phase and reset cycles, and
+  **extend +5** adds five minutes to a running or paused focus or break.
+- When a focus session ends, Bento starts a short break automatically. Every fourth
+  cycle is a long break. **Settings → focus timer → breaks** changes the short break
+  (1–60 min), the long break (1–120 min), the cadence (2–8 cycles) and optionally starts
+  the next focus session by itself.
 - While a focus session runs, the menu bar shows a capsule with the remaining time.
   When it ends, Bento plays the selected chime and opens the panel for the break. It also
-  tries to post a system notification; macOS may deny notification permission to ad-hoc builds.
+  posts a system notification. If macOS notifications are denied or unavailable, the
+  message appears as a banner inside the panel or as a toast below the menu bar, and
+  **Settings → system** links straight to Notification settings.
 - Starting a focus session automatically holds a sleep assertion. The AWAKE section shows
   `Focus session` while that is the reason the Mac stays awake.
 - Manual awake durations (`15m`, `30m`, `1h`, `∞`) are independent of the focus timer.
+  **until** keeps the Mac awake until a chosen time; a time that already passed means
+  tomorrow and is shown as `until tomorrow 18:00`.
+- **Devices** lists every USB device with its hub tree. Storage devices with a mounted
+  volume get an eject button, and **eject all** safely unmounts every external USB disk.
+  Bento uses DiskArbitration without force, reports busy disks instead of forcing them,
+  and never offers the boot disk, your home volume or the volume Bento runs from.
+  Connect and disconnect events are grouped and posted once per polling cycle; startup
+  and wake bursts are suppressed.
 - Right-click the menu bar icon → **Check for Updates…** to look for a new release
   immediately. Bento also checks once a day in the background unless you turn that off in
   **Settings → system → Updates**.
@@ -123,9 +146,10 @@ uploads the app and rendered previews on every push and pull request.
   open settings; the power icon quits. Settings replace the panel inside the same popover
   and use a fixed 392 px height, matching the empty panel. They are split into **system**,
   **appearance** and **focus timer** tabs. The **system** tab holds launch at login, show
-  panel on launch and updates; **appearance** holds the macOS/Bento style, the
-  system/light/dark theme and the macOS glass opacity; **focus timer** holds the three
-  presets and the completion sound. `macOS` uses the native popover glass and system
+  panel on launch, the notification hint and updates; **appearance** holds the macOS/Bento
+  style, the system/light/dark theme and the macOS glass opacity; **focus timer** holds the
+  three presets, short and long break lengths, the long-break cadence, auto-start focus and
+  the completion sound. `macOS` uses the native popover glass and system
   colors but keeps Bento's controls; `Bento` paints the paper theme. Sound choices are the
   built-in macOS sounds; Glass is the default.
 - **Theme** in Settings → appearance follows macOS by default. Choosing **light** or
@@ -152,15 +176,16 @@ swift build
 .build/debug/Bento --render-panel build/preview
 ```
 
-Writes 2× PNGs for the light, dark, empty and native panel states, the three settings tabs,
+Writes 2× PNGs for the light, dark, empty and notice panel states, the three settings tabs,
 the color pane, the menu bar pill and icon. The app icon can be regenerated with
 `bash scripts/make-icon.sh`.
 
 ## Self-test and diagnostics
 
 ```sh
-.build/debug/Bento --self-test      # popover, sizing, timer, settings, color, hotkey, pill
+.build/debug/Bento --self-test      # panel, sizing, timer, breaks, USB, notices, settings, color
 .build/debug/Bento --usb-dump       # print the live USB tree
+.build/debug/Bento --volume-dump    # print mounted USB volumes and their device match
 .build/debug/Bento --hold-awake 30  # hold an assertion, then release
 ```
 
@@ -169,11 +194,13 @@ From the app bundle, `--login-item-status`, `--login-item-register` and
 for manual diagnostics.
 
 The self-test is the GUI-level complement to the unit tests. It covers the 1–120 minute
-clamp, settings persistence (including the new appearance, glass opacity and show-panel
-flag), live appearance switching, the settings and color panes, popover geometry
-across pane changes, adaptive panel height, the actual popover window resize, the color
-toast and the global hotkey registrations. Launch at login and update checks use fakes in
-the self-test so it never touches your real Login Items or Sparkle state.
+clamp, break lengths and long-break selection, extend, awake until, settings persistence
+(including appearance, glass opacity, show-panel and break settings), live appearance
+switching, USB volume matching and ejection, the notice banner and toast fallbacks, the
+settings and color panes, popover geometry across pane changes, adaptive panel height, the
+actual popover window resize, the color toast and the global hotkey registrations. Launch
+at login and update checks use fakes in the self-test so it never touches your real Login
+Items or Sparkle state.
 
 Check the assertion externally with `pmset -g assertions | grep -i bento`.
 
@@ -187,10 +214,10 @@ bash scripts/package.sh
 ```
 
 This builds a universal release bundle and writes both
-`build/dist/Bento-0.7.2.zip` and `build/dist/Bento-0.7.2.dmg`. The DMG contains Bento
+`build/dist/Bento-0.8.0.zip` and `build/dist/Bento-0.8.0.dmg`. The DMG contains Bento
 and an Applications shortcut for drag-to-install.
 
-Pushing a tag like `v0.7.2` runs the release workflow: it checks that the tag matches
+Pushing a tag like `v0.8.0` runs the release workflow: it checks that the tag matches
 `Info.plist`, runs the unit tests and GUI self-test, rebuilds both artifacts, generates
 a signed `appcast.xml`, writes `SHA256SUMS.txt` and publishes a GitHub Release. The
 workflow uses ad-hoc signing; see the Gatekeeper note below.
@@ -219,25 +246,27 @@ open /Applications/Bento.app
 
 ## Status
 
-- Focus (1–120 min, presets, scrub, pause/reset/skip), sleep assertion, hotkey, chime,
-  auto-show and the menu bar capsule — working.
+- Focus (1–120 min, presets, scrub, pause/reset/skip, extend, short and long breaks,
+  auto-start focus), sleep assertion, hotkey, chime, auto-show and the menu bar capsule —
+  working.
 - Color picker with the system loupe, HEX/RGB/HSL output, eight persisted recent colors,
   `⌃⌥C` from anywhere, automatic HEX copy and the confirmation toast — working.
 - Settings pane inside the popover (system, appearance and focus timer tabs; macOS/Bento
-  appearance, system/light/dark theme, glass opacity, preset slots, completion sound,
-  launch at login, show panel on launch, updates) — working and persisted in
-  `UserDefaults`; the pane scrolls at 392 px.
+  appearance, system/light/dark theme, glass opacity, preset slots, break lengths,
+  long-break cadence, auto-start focus, completion sound, launch at login, show panel on
+  launch, updates) — working and persisted in `UserDefaults`; the pane scrolls at 392 px.
 - Adaptive panel height, compact USB empty state, Space-change dismissal and status icon
   anchoring — working.
-- System notifications are wired, but macOS may deny the permission for an ad-hoc signed build;
-  the chime and auto-opened panel always work.
-- USB enumeration, hub tree and details — implemented; verified structurally, needs a real
-  device plugged in for an end-to-end check on this Mac.
+- System notifications are wired with an in-panel banner and menu-bar toast fallback when
+  macOS denies the permission; the chime and auto-opened panel always work.
+- USB enumeration, hub tree, details, DiskArbitration volume matching and safe eject —
+  implemented; the volume matcher and protected-volume rules are unit-tested, but a real
+  USB drive still needs an end-to-end check on each Mac.
 - Unit tests, GitHub Actions CI and tagged releases with a DMG, zip and checksums — working.
 - Automatic updates through Sparkle 2 with an EdDSA-signed appcast — working.
 - Launch at login through `SMAppService` with the approval flow — implemented; needs a real
   logout/login to verify on each Mac.
-- USB eject/history, break-length setting and closed-lid sleep are not in v0.7.2.
+- USB history and closed-lid sleep are not in v0.8.0.
 
 ## License
 

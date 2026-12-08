@@ -14,6 +14,8 @@ public final class AwakeModel {
     public var manualDeadline: Date?
     public var manualInfinite = false
     public var focusActive = false
+    public private(set) var manualTotal: TimeInterval = 0
+    public private(set) var manualIsScheduled = false
 
     public static let presets = [15, 30, 60]
 
@@ -41,6 +43,10 @@ public final class AwakeModel {
         manualInfinite
     }
 
+    public var isScheduled: Bool {
+        manualIsScheduled
+    }
+
     public var source: Source {
         manualActive ? .manual : .focus
     }
@@ -48,18 +54,21 @@ public final class AwakeModel {
     public var progress: Double {
         guard isOn else { return 0 }
         if manualInfinite { return 1 }
-        guard manualDeadline != nil, let durationMinutes, durationMinutes > 0 else {
+        guard manualDeadline != nil, manualTotal > 0 else {
             return focusActive ? 1 : 0
         }
-        let total = Double(durationMinutes * 60)
-        return min(max(remaining / total, 0), 1)
+        return min(max(remaining / manualTotal, 0), 1)
     }
 
     public var statusText: String {
         guard isOn else { return "off" }
         if manualInfinite { return "∞" }
         if let manualDeadline {
-            return "until " + manualDeadline.formatted(date: .omitted, time: .shortened)
+            let time = manualDeadline.formatted(date: .omitted, time: .shortened)
+            if manualIsScheduled, Calendar.current.isDateInTomorrow(manualDeadline) {
+                return "until tomorrow \(time)"
+            }
+            return "until \(time)"
         }
         return "Focus session"
     }
@@ -81,10 +90,35 @@ public final class AwakeModel {
     }
 
     func setDuration(_ minutes: Int, at now: Date) {
-        durationMinutes = minutes
+        let clamped = min(max(minutes, 1), 24 * 60)
+        durationMinutes = clamped
         manualInfinite = false
-        manualDeadline = now.addingTimeInterval(Double(minutes * 60))
-        remaining = Double(minutes * 60)
+        manualIsScheduled = false
+        manualTotal = Double(clamped * 60)
+        manualDeadline = now.addingTimeInterval(manualTotal)
+        remaining = manualTotal
+        syncAssertion()
+        startTicking()
+    }
+
+    /// Keeps the Mac awake until the next occurrence of the selected time.
+    public func setUntil(_ date: Date) {
+        setUntil(date, at: Date())
+    }
+
+    func setUntil(_ date: Date, at now: Date) {
+        var target = date
+        if target <= now {
+            target = Calendar.current.date(byAdding: .day, value: 1, to: target)
+                ?? target.addingTimeInterval(24 * 60 * 60)
+        }
+
+        let interval = max(1, target.timeIntervalSince(now))
+        manualDeadline = target
+        manualInfinite = false
+        manualIsScheduled = true
+        manualTotal = interval
+        remaining = interval
         syncAssertion()
         startTicking()
     }
@@ -95,7 +129,9 @@ public final class AwakeModel {
 
     func setInfinite(at now: Date) {
         manualInfinite = true
+        manualIsScheduled = false
         manualDeadline = nil
+        manualTotal = 0
         remaining = 0
         syncAssertion()
         startTicking()
@@ -108,6 +144,8 @@ public final class AwakeModel {
     func turnOffManual(at now: Date) {
         manualDeadline = nil
         manualInfinite = false
+        manualIsScheduled = false
+        manualTotal = 0
         remaining = 0
         syncAssertion()
         startTicking()

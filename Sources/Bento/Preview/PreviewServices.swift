@@ -2,6 +2,14 @@ import BentoCore
 import Foundation
 
 @MainActor
+final class PreviewDiskEjector: DiskEjecting {
+    func eject(wholeDiskBSDName: String) async -> EjectOutcome {
+        try? await Task.sleep(nanoseconds: 400_000_000)
+        return .ejected
+    }
+}
+
+@MainActor
 final class PreviewLoginItemController: LoginItemControlling {
     var status: LoginItemStatus
 

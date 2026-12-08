@@ -21,6 +21,8 @@ public struct USBDevice: Identifiable, Equatable {
     public var isHub: Bool
     public var children: [USBDevice]
     public var details: [Detail]
+    /// IO-registry path of the USB device node, used to match mounted volumes.
+    public var registryPath: String?
 
     public var isExpandable: Bool {
         !children.isEmpty || !details.isEmpty
@@ -34,7 +36,8 @@ public struct USBDevice: Identifiable, Equatable {
         badge: String? = nil,
         isHub: Bool = false,
         children: [USBDevice] = [],
-        details: [Detail] = []
+        details: [Detail] = [],
+        registryPath: String? = nil
     ) {
         self.id = id
         self.name = name
@@ -44,10 +47,14 @@ public struct USBDevice: Identifiable, Equatable {
         self.isHub = isHub
         self.children = children
         self.details = details
+        self.registryPath = registryPath
     }
 }
 
 extension USBDevice {
+    public static let mockSSDRegistryPath =
+        "IOService:/BentoMock/usb-hub/PortableSSD"
+
     public static let mock: [USBDevice] = [
         USBDevice(
             id: "keyboard",
@@ -81,7 +88,8 @@ extension USBDevice {
                         .init(label: "IDs", value: "0x04E8 : 0x61F5"),
                         .init(label: "Serial", value: "S5YLNF0R"),
                         .init(label: "Location", value: "0x03200000")
-                    ]
+                    ],
+                    registryPath: mockSSDRegistryPath
                 ),
                 USBDevice(
                     id: "ethernet",

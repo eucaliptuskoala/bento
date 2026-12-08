@@ -164,4 +164,125 @@ final class PomodoroEngineTests: XCTestCase {
         XCTAssertEqual(PomodoroEngine.format(7_200), "2:00:00")
         XCTAssertEqual(PomodoroEngine.format(-10), "00:00")
     }
+
+    func testConfigureClampsBreakSettings() {
+        let engine = PomodoroEngine(automaticallyTicks: false)
+
+        engine.configure(
+            breakMinutes: 0,
+            longBreakMinutes: 0,
+            longBreakEvery: 0,
+            autoStartFocus: true
+        )
+        XCTAssertEqual(engine.breakMinutes, 1)
+        XCTAssertEqual(engine.longBreakMinutes, 1)
+        XCTAssertEqual(engine.longBreakEvery, 2)
+        XCTAssertTrue(engine.autoStartFocus)
+
+        engine.configure(
+            breakMinutes: 120,
+            longBreakMinutes: 5,
+            longBreakEvery: 99,
+            autoStartFocus: false
+        )
+        XCTAssertEqual(engine.breakMinutes, 60)
+        XCTAssertEqual(engine.longBreakMinutes, 60)
+        XCTAssertEqual(engine.longBreakEvery, 8)
+        XCTAssertFalse(engine.autoStartFocus)
+    }
+
+    func testLongBreakStartsAfterTheConfiguredNumberOfCycles() {
+        let engine = PomodoroEngine(automaticallyTicks: false)
+        engine.configure(
+            breakMinutes: 5,
+            longBreakMinutes: 15,
+            longBreakEvery: 2,
+            autoStartFocus: false
+        )
+        engine.setDuration(minutes: 1)
+
+        engine.start(at: start)
+        engine.advance(to: start.addingTimeInterval(61))
+
+        XCTAssertEqual(engine.phase, .breakTime)
+        XCTAssertEqual(engine.cyclesCompleted, 1)
+        XCTAssertFalse(engine.currentBreakIsLong)
+        XCTAssertEqual(engine.phaseTitle, "BREAK")
+        XCTAssertEqual(engine.remaining, 300, accuracy: 0.001)
+
+        // Let the short break finish, then complete a second focus.
+        engine.advance(to: start.addingTimeInterval(361))
+        engine.start(at: start.addingTimeInterval(400))
+        engine.advance(to: start.addingTimeInterval(461))
+
+        XCTAssertEqual(engine.phase, .breakTime)
+        XCTAssertEqual(engine.cyclesCompleted, 2)
+        XCTAssertTrue(engine.currentBreakIsLong)
+        XCTAssertEqual(engine.phaseTitle, "LONG BREAK")
+        XCTAssertEqual(engine.remaining, 900, accuracy: 0.001)
+        XCTAssertEqual(engine.activeBreakMinutes, 15)
+    }
+
+    func testAutoStartFocusAfterABreak() {
+        let engine = PomodoroEngine(automaticallyTicks: false)
+        engine.configure(
+            breakMinutes: 1,
+            longBreakMinutes: 2,
+            longBreakEvery: 4,
+            autoStartFocus: true
+        )
+        engine.setDuration(minutes: 1)
+
+        engine.start(at: start)
+        engine.advance(to: start.addingTimeInterval(61))
+        XCTAssertEqual(engine.phase, .breakTime)
+
+        engine.advance(to: start.addingTimeInterval(121))
+        XCTAssertEqual(engine.phase, .focus)
+        XCTAssertTrue(engine.isRunning)
+        XCTAssertEqual(engine.remaining, 60, accuracy: 0.001)
+    }
+
+    func testBreakDoesNotAutoStartFocusByDefault() {
+        let engine = PomodoroEngine(automaticallyTicks: false)
+        engine.breakMinutes = 1
+        engine.setDuration(minutes: 1)
+
+        engine.start(at: start)
+        engine.advance(to: start.addingTimeInterval(61))
+        engine.advance(to: start.addingTimeInterval(121))
+
+        XCTAssertEqual(engine.phase, .focus)
+        XCTAssertFalse(engine.isRunning)
+    }
+
+    func testExtendAddsTimeWhileRunningAndPaused() {
+        let engine = PomodoroEngine(automaticallyTicks: false)
+        engine.setDuration(minutes: 5)
+        engine.start(at: start)
+        engine.advance(to: start.addingTimeInterval(60))
+
+        XCTAssertEqual(engine.totalSeconds, 300, accuracy: 0.001)
+        engine.extend(by: 5)
+        XCTAssertEqual(engine.remaining, 540, accuracy: 0.001)
+        XCTAssertEqual(engine.totalSeconds, 600, accuracy: 0.001)
+
+        engine.advance(to: start.addingTimeInterval(100))
+        XCTAssertEqual(engine.remaining, 500, accuracy: 0.001)
+
+        engine.pause(at: start.addingTimeInterval(100))
+        engine.extend(by: 5)
+        XCTAssertEqual(engine.remaining, 800, accuracy: 0.001)
+        XCTAssertEqual(engine.totalSeconds, 900, accuracy: 0.001)
+        XCTAssertTrue(engine.isPaused)
+    }
+
+    func testExtendIsIgnoredBeforeThePhaseStarts() {
+        let engine = PomodoroEngine(automaticallyTicks: false)
+        engine.setDuration(minutes: 5)
+
+        engine.extend(by: 5)
+        XCTAssertEqual(engine.remaining, 300, accuracy: 0.001)
+        XCTAssertEqual(engine.totalSeconds, 300, accuracy: 0.001)
+    }
 }

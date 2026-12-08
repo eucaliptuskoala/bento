@@ -1,5 +1,6 @@
 import AppKit
 import BentoCore
+import UserNotifications
 
 @MainActor
 final class SelfTestDelegate: NSObject, NSApplicationDelegate {
@@ -19,7 +20,9 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
             usb: USBModel(devices: USBDevice.mock),
             sleepAssertion: SleepAssertion(),
             settings: settings,
-            color: ColorModel(defaults: defaults)
+            color: ColorModel(defaults: defaults),
+            volumeProvider: { [USBVolume.mock] },
+            ejector: PreviewDiskEjector()
         )
         model.loginItem = LoginItemModel(controller: PreviewLoginItemController())
         model.updater = UpdaterSettingsModel(updater: PreviewUpdaterController())
@@ -50,6 +53,10 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
         let settings = model.settings
 
         if !controller.debugIsPopoverShown {
+            controller.show()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+        }
+        if !controller.debugIsPopoverShown {
             failures.append("popover did not open")
         }
         print("debug: appActive=\(NSApp.isActive) buttonWindow=\(controller.debugButtonWindow != nil) windowVisible=\(controller.debugButtonWindow?.isVisible ?? false) popover=\(controller.debugIsPopoverShown)")
@@ -62,8 +69,15 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
         checkTimer(model, controller: controller)
         checkAwake(model)
         checkPhaseFinish(model)
+        checkBreakSettings(model, defaults: testDefaults)
+        checkBreakPhases(model)
+        checkExtend(model)
+        checkAwakeUntil(model)
+        checkUSB(model)
+        checkNotificationDecisions()
         checkSettingsPane(model, controller: controller)
         checkColorPane(model, controller: controller, defaults: testDefaults)
+        checkNoticeSurfaces(model, controller: controller)
 
         let hotKeys = HotKeyManager(bindings: HotKeyManager.standardBindings(
             toggleFocus: {},
@@ -124,6 +138,16 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
         }
         if settings.glassOpacity != 0 {
             failures.append("glass opacity should default to zero")
+        }
+        if settings.breakMinutes != 5
+            || settings.longBreakMinutes != 15
+            || settings.longBreakEvery != 4 {
+            failures.append(
+                "unexpected break defaults: \(settings.breakMinutes)/\(settings.longBreakMinutes)/\(settings.longBreakEvery)"
+            )
+        }
+        if settings.autoStartFocus {
+            failures.append("auto-start focus should default to false")
         }
         if settings.activeSettingsTab != .system {
             failures.append("settings should open on the system tab")
@@ -406,6 +430,268 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
             failures.append("focus did not roll into break")
         }
         model.pomodoro.reset()
+    }
+
+    private func checkBreakSettings(_ model: AppModel, defaults: UserDefaults) {
+        let settings = model.settings
+        settings.breakMinutes = 8
+        settings.longBreakMinutes = 20
+        settings.longBreakEvery = 2
+        settings.autoStartFocus = true
+
+        let engine = model.pomodoro
+        if engine.breakMinutes != 8
+            || engine.longBreakMinutes != 20
+            || engine.longBreakEvery != 2
+            || !engine.autoStartFocus {
+            failures.append("break settings did not reach the engine")
+        }
+
+        let reloaded = SettingsStore(defaults: defaults)
+        if reloaded.breakMinutes != 8
+            || reloaded.longBreakMinutes != 20
+            || reloaded.longBreakEvery != 2
+            || !reloaded.autoStartFocus {
+            failures.append("break settings did not persist")
+        }
+
+        settings.breakMinutes = 99
+        if settings.breakMinutes != 60 {
+            failures.append("short break was not clamped: \(settings.breakMinutes)")
+        }
+        settings.longBreakMinutes = 500
+        if settings.longBreakMinutes != 120 {
+            failures.append("long break was not clamped: \(settings.longBreakMinutes)")
+        }
+        settings.longBreakEvery = 1
+        if settings.longBreakEvery != 2 {
+            failures.append("long break cadence was not clamped: \(settings.longBreakEvery)")
+        }
+
+        settings.breakMinutes = 5
+        settings.longBreakMinutes = 15
+        settings.longBreakEvery = 4
+        settings.autoStartFocus = false
+
+        if engine.breakMinutes != 5
+            || engine.longBreakMinutes != 15
+            || engine.longBreakEvery != 4
+            || engine.autoStartFocus {
+            failures.append("break settings did not reset")
+        }
+    }
+
+    private func checkBreakPhases(_ model: AppModel) {
+        let engine = model.pomodoro
+        engine.reset()
+        engine.resetCycles()
+        engine.configure(
+            breakMinutes: 1,
+            longBreakMinutes: 3,
+            longBreakEvery: 2,
+            autoStartFocus: false
+        )
+        engine.setDuration(minutes: 1)
+
+        engine.skipPhase()
+        if engine.phase != .breakTime
+            || engine.currentBreakIsLong
+            || engine.remaining != 60 {
+            failures.append("the first break should be short")
+        }
+
+        engine.skipPhase()
+        if engine.phase != .focus || engine.isRunning {
+            failures.append("a break should return to a stopped focus without auto-start")
+        }
+
+        engine.skipPhase()
+        if engine.phase != .breakTime
+            || !engine.currentBreakIsLong
+            || engine.remaining != 180 {
+            failures.append("the second focus should roll into a long break")
+        }
+        if engine.phaseTitle != "LONG BREAK" {
+            failures.append("long break title is wrong: \(engine.phaseTitle)")
+        }
+
+        engine.reset()
+        engine.resetCycles()
+        engine.configure(
+            breakMinutes: model.settings.breakMinutes,
+            longBreakMinutes: model.settings.longBreakMinutes,
+            longBreakEvery: model.settings.longBreakEvery,
+            autoStartFocus: model.settings.autoStartFocus
+        )
+    }
+
+    private func checkExtend(_ model: AppModel) {
+        let engine = model.pomodoro
+        engine.reset()
+        engine.setDuration(minutes: 5)
+        engine.start()
+        engine.extend(by: 5)
+
+        if abs(engine.totalSeconds - 600) > 0.1 {
+            failures.append("extend did not grow the phase total: \(engine.totalSeconds)")
+        }
+        if engine.remaining < 590 {
+            failures.append("extend did not add time while running: \(engine.remaining)")
+        }
+
+        engine.pause()
+        let paused = engine.remaining
+        engine.extend(by: 5)
+        if abs(engine.remaining - (paused + 300)) > 0.1 {
+            failures.append("extend did not add time while paused")
+        }
+        if abs(engine.totalSeconds - 900) > 0.1 {
+            failures.append("paused extend did not grow the phase total")
+        }
+        engine.reset()
+    }
+
+    private func checkAwakeUntil(_ model: AppModel) {
+        let awake = model.awake
+        let target = Calendar.current.date(
+            byAdding: .minute,
+            value: 90,
+            to: Date()
+        )!
+
+        awake.setUntil(target)
+        if !awake.isScheduled || !awake.manualActive {
+            failures.append("awake until did not schedule a deadline")
+        }
+        if !awake.debugAssertionActive {
+            failures.append("awake until did not acquire the assertion")
+        }
+        if !awake.statusText.hasPrefix("until ") {
+            failures.append("awake until status is wrong: \(awake.statusText)")
+        }
+
+        awake.turnOffManual()
+        if awake.debugAssertionActive || awake.isScheduled {
+            failures.append("awake until did not turn off")
+        }
+    }
+
+    private func checkUSB(_ model: AppModel) {
+        model.usb.devices = USBDevice.mock
+        model.refreshVolumes()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+
+        if !model.hasEjectableVolumes {
+            failures.append("no ejectable USB volume was matched")
+        }
+        if !model.canEject(deviceID: "ssd") {
+            failures.append("the mock SSD is not ejectable")
+        }
+        if model.canEject(deviceID: "keyboard") {
+            failures.append("a non-storage device is ejectable")
+        }
+
+        var report: EjectReport?
+        Task { report = await model.eject(deviceID: "ssd") }
+        let deadline = Date().addingTimeInterval(2)
+        while report == nil && Date() < deadline {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        }
+        if report?.isSuccess != true {
+            failures.append("single-device eject failed: \(String(describing: report))")
+        }
+
+        var allReport: EjectReport?
+        Task { allReport = await model.ejectAll() }
+        let allDeadline = Date().addingTimeInterval(2)
+        while allReport == nil && Date() < allDeadline {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        }
+        if allReport?.isSuccess != true {
+            failures.append("eject all failed: \(String(describing: allReport))")
+        }
+    }
+
+    private func checkNotificationDecisions() {
+        if NotificationService.canDeliver(.denied) {
+            failures.append("denied notifications should use the fallback")
+        }
+        if NotificationService.canDeliver(.notDetermined) {
+            failures.append("undecided notifications should not count as delivered")
+        }
+        if !NotificationService.canDeliver(.authorized)
+            || !NotificationService.canDeliver(.provisional) {
+            failures.append("allowed notifications should be delivered")
+        }
+    }
+
+    private func checkNoticeSurfaces(_ model: AppModel, controller: StatusItemController) {
+        if !controller.debugIsPopoverShown {
+            controller.show()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+        }
+        controller.showPanel()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+
+        let baseHeight = PanelMetrics.panelHeight(for: model)
+        let notice = PanelNotice(
+            title: "USB connected",
+            body: "Portable SSD",
+            symbol: "cable.connector"
+        )
+
+        controller.presentNotice(notice)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        if !controller.debugPanelHasNotice {
+            failures.append("panel notice did not appear")
+        }
+        let noticeHeight = baseHeight + PanelMetrics.noticeHeight
+        if abs(controller.debugPopoverSize.height - noticeHeight) > 1 {
+            failures.append(
+                "panel did not grow for a notice: \(controller.debugPopoverSize)"
+            )
+        }
+
+        model.clearNotice()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        if controller.debugPanelHasNotice {
+            failures.append("panel notice did not clear")
+        }
+        if abs(controller.debugPopoverSize.height - baseHeight) > 1 {
+            failures.append("panel did not shrink after the notice")
+        }
+
+        controller.debugClosePopover()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+        controller.presentNotice(notice)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+
+        if !controller.debugNoticeToastIsVisible {
+            failures.append("notice toast did not appear while the panel is closed")
+        }
+        if let frame = controller.debugNoticeToastFrame {
+            if frame.width < 200 || frame.height < 40 {
+                failures.append("notice toast has an invalid frame: \(frame)")
+            }
+        } else {
+            failures.append("notice toast has no frame")
+        }
+        controller.debugHideNoticeToast()
+
+        controller.showSettings()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+        controller.presentNotice(notice)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        if !controller.debugNoticeToastIsVisible {
+            failures.append("notice toast did not appear over the settings pane")
+        }
+        if controller.debugPanelHasNotice {
+            failures.append("settings pane should not show the panel notice")
+        }
+        controller.debugHideNoticeToast()
+
+        controller.showPanel()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
     }
 
     private func checkSettingsPane(_ model: AppModel, controller: StatusItemController) {

@@ -9,6 +9,7 @@ public enum PanelMetrics {
     public static let maxDeviceListHeight: CGFloat = 166
     public static let settingsHeight: CGFloat = 392
     public static let colorHeight: CGFloat = 392
+    public static let noticeHeight: CGFloat = 58
 
     @MainActor
     public static func deviceListHeight(for model: AppModel) -> CGFloat {
@@ -24,7 +25,9 @@ public enum PanelMetrics {
 
     @MainActor
     public static func panelHeight(for model: AppModel) -> CGFloat {
-        baseHeight + deviceListHeight(for: model)
+        baseHeight
+            + deviceListHeight(for: model)
+            + (model.notice == nil ? 0 : noticeHeight)
     }
 
     @MainActor

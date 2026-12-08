@@ -21,9 +21,24 @@ struct FocusSection: View {
         return "start"
     }
 
+    private var cycleTotal: Int {
+        max(settings.longBreakEvery, 1)
+    }
+
+    private var cycleProgress: Int {
+        engine.currentBreakIsLong
+            ? cycleTotal
+            : engine.cyclesCompleted % cycleTotal
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            SectionHeader(engine.phase == .focus ? "FOCUS" : "BREAK")
+            SectionHeader(
+                engine.phaseTitle,
+                trailing: engine.phase == .breakTime
+                    ? "\(engine.activeBreakMinutes) min"
+                    : nil
+            )
 
             TickStrip(progress: stripProgress, isInteractive: !isActive) { minutes in
                 engine.setDuration(minutes: minutes)
@@ -36,6 +51,9 @@ struct FocusSection: View {
                     }
                     ActionText(title: "restart", color: Palette.secondary) {
                         engine.restartPhase()
+                    }
+                    ActionText(title: "extend +5", color: Palette.secondary) {
+                        engine.extend(by: 5)
                     }
                     Spacer()
                     phaseMenu
@@ -70,7 +88,10 @@ struct FocusSection: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
 
-                    CycleDots(completed: engine.cyclesCompleted % 4)
+                    CycleDots(
+                        completed: cycleProgress,
+                        total: cycleTotal
+                    )
                         .padding(.trailing, 1)
                 }
             }

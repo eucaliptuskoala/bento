@@ -44,6 +44,7 @@ struct PaneHostView: View {
                     settings: settings,
                     loginItem: model.loginItem,
                     updater: model.updater,
+                    notifications: NotificationService.shared,
                     onBack: onBack
                 )
             case .color:
@@ -79,8 +80,10 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     private let paneState = PaneState()
     private let sampler = ScreenColorSampler()
     private let toast = ColorToastController()
+    private let noticeToast = NoticeToastController()
 
     private var refreshTask: Task<Void, Never>?
+    private var noticeTask: Task<Void, Never>?
     private var lastKey: String?
     private var isPickingColor = false
 
@@ -187,6 +190,9 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         if !isPickingColor {
             paneState.pane = .panel
         }
+        noticeTask?.cancel()
+        noticeTask = nil
+        model.clearNotice()
         syncContentSize()
         refresh(force: false)
     }
@@ -282,12 +288,44 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
 
     func show() {
         guard let button = statusItem.button, !popover.isShown else { return }
+        model.refreshVolumes()
+        noticeToast.hide()
         syncContentSize()
         NSApp.activate()
         NotificationService.shared.requestAuthorization()
 
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         popover.contentViewController?.view.window?.makeKey()
+    }
+
+    /// Shows a transient message in the open panel, or below the popover/status
+    /// item when the panel is closed or another pane is visible.
+    func presentNotice(_ notice: PanelNotice) {
+        if popover.isShown, paneState.pane == .panel {
+            noticeToast.hide()
+            model.notice = notice
+            noticeTask?.cancel()
+            noticeTask = Task { [weak self] in
+                try? await Task.sleep(nanoseconds: 6_000_000_000)
+                guard !Task.isCancelled, let self else { return }
+                if self.model.notice?.id == notice.id {
+                    self.model.clearNotice()
+                }
+            }
+        } else {
+            noticeToast.show(notice: notice, anchor: noticeAnchor)
+        }
+    }
+
+    private var noticeAnchor: NSRect {
+        if popover.isShown,
+           let frame = popover.contentViewController?.view.window?.frame {
+            return frame
+        }
+        guard let button = statusItem.button, let window = button.window else {
+            return .zero
+        }
+        return window.convertToScreen(button.convert(button.bounds, to: nil))
     }
 
     func showSettings() {
@@ -389,6 +427,18 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         toast.debugIsVisible
     }
 
+    var debugNoticeToastFrame: NSRect? {
+        noticeToast.debugFrame
+    }
+
+    var debugNoticeToastIsVisible: Bool {
+        noticeToast.debugIsVisible
+    }
+
+    var debugPanelHasNotice: Bool {
+        model.notice != nil
+    }
+
     var debugHasStatusButton: Bool {
         statusItem.button != nil
     }
@@ -440,6 +490,10 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
 
     func debugHideToast() {
         toast.hide()
+    }
+
+    func debugHideNoticeToast() {
+        noticeToast.hide()
     }
 
     private func showContextMenu() {

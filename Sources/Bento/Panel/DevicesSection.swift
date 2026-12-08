@@ -6,12 +6,41 @@ struct DevicesSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            SectionHeader("DEVICES", trailing: model.usb.summary)
+            header
 
             if model.usb.devices.isEmpty {
                 emptyState
             } else {
                 deviceList
+            }
+        }
+    }
+
+    private var header: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text("DEVICES")
+                .font(Typo.section)
+                .tracking(Typo.sectionTracking)
+                .foregroundStyle(Palette.secondary)
+
+            Spacer(minLength: 0)
+
+            Text(model.usb.summary)
+                .font(Typo.small)
+                .foregroundStyle(Palette.secondary)
+                .lineLimit(1)
+
+            if model.hasEjectableVolumes {
+                if model.isEjectingAny {
+                    Text("ejecting…")
+                        .font(Typo.small)
+                        .foregroundStyle(Palette.secondary)
+                } else {
+                    ActionText(title: "eject all", color: Palette.persimmon) {
+                        Task { await model.ejectAll() }
+                    }
+                    .accessibilityLabel("Eject all USB storage devices")
+                }
             }
         }
     }
@@ -73,6 +102,27 @@ struct DevicesSection: View {
     }
 }
 
+private struct EjectButton: View {
+    let deviceName: String
+    let action: () -> Void
+
+    @StateObject private var hover = HoverState()
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "eject")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(hover.isHovering ? Palette.persimmon : Palette.secondary)
+                .frame(width: 20, height: 20)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hover.isHovering = $0 }
+        .help("Eject \(deviceName)")
+        .accessibilityLabel("Eject \(deviceName)")
+    }
+}
+
 private struct DeviceNode: View {
     let device: USBDevice
     let depth: Int
@@ -116,6 +166,16 @@ private struct DeviceNode: View {
             }
 
             Spacer(minLength: 6)
+
+            if model.isEjecting(deviceID: device.id) {
+                ProgressView()
+                    .controlSize(.mini)
+                    .frame(width: 20, height: 20)
+            } else if model.canEject(deviceID: device.id) {
+                EjectButton(deviceName: device.name) {
+                    Task { await model.eject(deviceID: device.id) }
+                }
+            }
 
             if let badge = device.badge {
                 Badge(text: badge)

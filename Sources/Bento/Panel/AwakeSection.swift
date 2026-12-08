@@ -1,8 +1,29 @@
 import BentoCore
 import SwiftUI
 
+@MainActor
+private final class AwakeUntilEditor: ObservableObject {
+    @Published var isPresented = false
+    @Published var date = AwakeUntilEditor.defaultDate()
+
+    static func defaultDate() -> Date {
+        let calendar = Calendar.current
+        let now = Date()
+        let minute = calendar.component(.minute, from: now)
+        let add = 15 - (minute % 15)
+        let base = calendar.date(
+            bySetting: .second,
+            value: 0,
+            of: now.addingTimeInterval(TimeInterval(add * 60))
+        ) ?? now.addingTimeInterval(TimeInterval(add * 60))
+        return base
+    }
+}
+
 struct AwakeSection: View {
     let awake: AwakeModel
+
+    @StateObject private var editor = AwakeUntilEditor()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -42,10 +63,24 @@ struct AwakeSection: View {
                     ForEach(AwakeModel.presets, id: \.self) { minutes in
                         Chip(
                             title: label(for: minutes),
-                            isSelected: awake.manualActive && !awake.isInfinite && awake.durationMinutes == minutes
+                            isSelected: awake.manualActive
+                                && !awake.isInfinite
+                                && !awake.isScheduled
+                                && awake.durationMinutes == minutes
                         ) {
                             awake.setDuration(minutes)
                         }
+                    }
+
+                    Chip(
+                        title: "until",
+                        isSelected: awake.manualActive && awake.isScheduled
+                    ) {
+                        editor.date = AwakeUntilEditor.defaultDate()
+                        editor.isPresented = true
+                    }
+                    .popover(isPresented: $editor.isPresented, arrowEdge: .bottom) {
+                        editorContent
                     }
 
                     Chip(
@@ -59,6 +94,42 @@ struct AwakeSection: View {
                 Spacer(minLength: 0)
             }
         }
+    }
+
+    private var editorContent: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("STAY AWAKE UNTIL")
+                .font(Typo.section)
+                .tracking(Typo.sectionTracking)
+                .foregroundStyle(Palette.secondary)
+
+            DatePicker(
+                "",
+                selection: $editor.date,
+                displayedComponents: .hourAndMinute
+            )
+            .datePickerStyle(.field)
+            .labelsHidden()
+            .accessibilityLabel("Time to keep the Mac awake until")
+
+            Text("A time that already passed means tomorrow.")
+                .font(Typo.caption)
+                .foregroundStyle(Palette.secondary.opacity(0.8))
+                .fixedSize(horizontal: false, vertical: true)
+
+            HStack(spacing: 14) {
+                ActionText(title: "cancel", color: Palette.secondary) {
+                    editor.isPresented = false
+                }
+                Spacer(minLength: 0)
+                ActionText(title: "set", color: Palette.persimmon) {
+                    awake.setUntil(editor.date)
+                    editor.isPresented = false
+                }
+            }
+        }
+        .padding(12)
+        .frame(width: 210)
     }
 
     private func label(for minutes: Int) -> String {

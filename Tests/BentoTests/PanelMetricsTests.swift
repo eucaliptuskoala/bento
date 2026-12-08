@@ -107,4 +107,38 @@ final class PanelMetricsTests: XCTestCase {
         XCTAssertEqual(PanelMetrics.rawDeviceListHeight(for: model), 127)
         XCTAssertEqual(PanelMetrics.panelHeight(for: model), 479)
     }
+
+    func testPanelNoticeAddsItsHeight() {
+        let model = makeModel(devices: [device("one")])
+        let baseHeight = PanelMetrics.panelHeight(for: model)
+
+        model.notice = PanelNotice(
+            title: "USB connected",
+            body: "Portable SSD",
+            symbol: "cable.connector"
+        )
+        XCTAssertEqual(
+            PanelMetrics.panelHeight(for: model),
+            baseHeight + PanelMetrics.noticeHeight
+        )
+
+        model.clearNotice()
+        XCTAssertEqual(PanelMetrics.panelHeight(for: model), baseHeight)
+    }
+
+    func testEjectableVolumesAreMatchedOnTheModel() {
+        let defaults = UserDefaults(suiteName: "Bento.PanelMetricsTests")!
+        let model = AppModel(
+            usb: USBModel(devices: USBDevice.mock),
+            sleepAssertion: NoopSleepAssertion(),
+            settings: SettingsStore(defaults: defaults),
+            color: ColorModel(defaults: defaults),
+            volumeProvider: { [USBVolume.mock] }
+        )
+
+        XCTAssertTrue(model.hasEjectableVolumes)
+        XCTAssertTrue(model.canEject(deviceID: "ssd"))
+        XCTAssertFalse(model.canEject(deviceID: "keyboard"))
+        XCTAssertEqual(model.volumes(for: "ssd"), [USBVolume.mock])
+    }
 }

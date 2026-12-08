@@ -52,6 +52,15 @@ public final class SettingsStore: ObservableObject {
         "Basso", "Blow", "Bottle", "Frog", "Funk", "Hero", "Morse", "Sosumi"
     ]
     public static let defaultGlassOpacity: Double = 0
+    public static let defaultBreakMinutes = 5
+    public static let defaultLongBreakMinutes = 15
+    public static let defaultLongBreakEvery = 4
+    public static let minBreakMinutes = 1
+    public static let maxBreakMinutes = 60
+    public static let minLongBreakMinutes = 1
+    public static let maxLongBreakMinutes = 120
+    public static let minLongBreakEvery = 2
+    public static let maxLongBreakEvery = 8
 
     @Published public var appearance: AppearanceMode {
         didSet {
@@ -88,6 +97,58 @@ public final class SettingsStore: ObservableObject {
         }
     }
 
+    @Published public var breakMinutes: Int {
+        didSet {
+            let clamped = Self.clampedBreakMinutes(breakMinutes)
+            guard clamped == breakMinutes else {
+                breakMinutes = clamped
+                return
+            }
+            if longBreakMinutes < breakMinutes {
+                longBreakMinutes = breakMinutes
+            }
+            defaults.set(breakMinutes, forKey: Keys.breakMinutes)
+            onFocusSettingsChange?()
+        }
+    }
+
+    @Published public var longBreakMinutes: Int {
+        didSet {
+            let clamped = Self.clampedLongBreakMinutes(
+                longBreakMinutes,
+                shortBreak: breakMinutes
+            )
+            guard clamped == longBreakMinutes else {
+                longBreakMinutes = clamped
+                return
+            }
+            defaults.set(longBreakMinutes, forKey: Keys.longBreakMinutes)
+            onFocusSettingsChange?()
+        }
+    }
+
+    @Published public var longBreakEvery: Int {
+        didSet {
+            let clamped = Self.clampedLongBreakEvery(longBreakEvery)
+            guard clamped == longBreakEvery else {
+                longBreakEvery = clamped
+                return
+            }
+            defaults.set(longBreakEvery, forKey: Keys.longBreakEvery)
+            onFocusSettingsChange?()
+        }
+    }
+
+    @Published public var autoStartFocus: Bool {
+        didSet {
+            defaults.set(autoStartFocus, forKey: Keys.autoStartFocus)
+            onFocusSettingsChange?()
+        }
+    }
+
+    /// Called whenever a setting that affects the pomodoro engine changes.
+    public var onFocusSettingsChange: (@MainActor () -> Void)?
+
     @Published private var glassOpacityStorage: Double
 
     /// Opacity of the neutral tint drawn over the system glass in the macOS
@@ -116,6 +177,10 @@ public final class SettingsStore: ObservableObject {
         static let completionSound = "Bento.completionSound"
         static let showPanelOnLaunch = "Bento.showPanelOnLaunch"
         static let glassOpacity = "Bento.glassOpacity"
+        static let breakMinutes = "Bento.breakMinutes"
+        static let longBreakMinutes = "Bento.longBreakMinutes"
+        static let longBreakEvery = "Bento.longBreakEvery"
+        static let autoStartFocus = "Bento.autoStartFocus"
     }
 
     private let defaults: UserDefaults
@@ -158,6 +223,36 @@ public final class SettingsStore: ObservableObject {
         self.showPanelOnLaunch = defaults.object(forKey: Keys.showPanelOnLaunch) as? Bool
             ?? false
 
+        let storedBreakMinutes = defaults.object(forKey: Keys.breakMinutes) as? Int
+            ?? Self.defaultBreakMinutes
+        let breakMinutes = Self.clampedBreakMinutes(storedBreakMinutes)
+        self.breakMinutes = breakMinutes
+        if storedBreakMinutes != breakMinutes {
+            defaults.set(breakMinutes, forKey: Keys.breakMinutes)
+        }
+
+        let storedLongBreakMinutes = defaults.object(forKey: Keys.longBreakMinutes) as? Int
+            ?? Self.defaultLongBreakMinutes
+        let longBreakMinutes = Self.clampedLongBreakMinutes(
+            storedLongBreakMinutes,
+            shortBreak: breakMinutes
+        )
+        self.longBreakMinutes = longBreakMinutes
+        if storedLongBreakMinutes != longBreakMinutes {
+            defaults.set(longBreakMinutes, forKey: Keys.longBreakMinutes)
+        }
+
+        let storedLongBreakEvery = defaults.object(forKey: Keys.longBreakEvery) as? Int
+            ?? Self.defaultLongBreakEvery
+        let longBreakEvery = Self.clampedLongBreakEvery(storedLongBreakEvery)
+        self.longBreakEvery = longBreakEvery
+        if storedLongBreakEvery != longBreakEvery {
+            defaults.set(longBreakEvery, forKey: Keys.longBreakEvery)
+        }
+
+        self.autoStartFocus = defaults.object(forKey: Keys.autoStartFocus) as? Bool
+            ?? false
+
         let storedGlassOpacity = (defaults.object(forKey: Keys.glassOpacity) as? NSNumber)?
             .doubleValue
         let glassOpacity = Self.clampedGlassOpacity(
@@ -179,6 +274,19 @@ public final class SettingsStore: ObservableObject {
 
     public static func clampedPreset(_ minutes: Int) -> Int {
         min(max(minutes, minPresetMinutes), maxPresetMinutes)
+    }
+
+    public static func clampedBreakMinutes(_ minutes: Int) -> Int {
+        min(max(minutes, minBreakMinutes), maxBreakMinutes)
+    }
+
+    public static func clampedLongBreakMinutes(_ minutes: Int, shortBreak: Int) -> Int {
+        let floor = clampedBreakMinutes(shortBreak)
+        return min(max(minutes, floor), maxLongBreakMinutes)
+    }
+
+    public static func clampedLongBreakEvery(_ cycles: Int) -> Int {
+        min(max(cycles, minLongBreakEvery), maxLongBreakEvery)
     }
 
     public static func clampedGlassOpacity(_ value: Double) -> Double {

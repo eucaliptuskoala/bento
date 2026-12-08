@@ -27,6 +27,18 @@ func renderPanelPreviews(to directory: String) {
         style: .bento,
         to: directoryURL.appendingPathComponent("panel-empty.png")
     )
+    let notice = AppModel.preview(.idle)
+    notice.notice = PanelNotice(
+        title: "USB connected",
+        body: "Portable SSD",
+        symbol: "cable.connector"
+    )
+    render(
+        notice,
+        scheme: .light,
+        style: .bento,
+        to: directoryURL.appendingPathComponent("panel-notice.png")
+    )
     render(
         AppModel.preview(.idle),
         scheme: .light,
@@ -174,6 +186,7 @@ private func renderSettingsPreviews(to directoryURL: URL) {
             settings: settings,
             loginItem: loginItem,
             updater: updater,
+            notifications: NotificationService.shared,
             onBack: {}
         )
         .environment(\.colorScheme, scheme)
