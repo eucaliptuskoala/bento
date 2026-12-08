@@ -17,6 +17,7 @@ final class SettingsStoreTests: XCTestCase {
         let store = SettingsStore(defaults: defaults)
 
         XCTAssertEqual(store.appearance, .bento)
+        XCTAssertEqual(store.theme, .system)
         XCTAssertEqual(store.focusPresets, [5, 10, 15])
         XCTAssertEqual(store.completionSound, "Glass")
         XCTAssertEqual(store.activePresetSlot, 0)
@@ -32,6 +33,7 @@ final class SettingsStoreTests: XCTestCase {
         store.focusPresets = [4, 8, 12]
         store.completionSound = "Ping"
         store.appearance = .native
+        store.theme = .dark
         store.showPanelOnLaunch = true
         store.glassOpacity = 0.4
 
@@ -39,6 +41,7 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertEqual(reloaded.focusPresets, [4, 8, 12])
         XCTAssertEqual(reloaded.completionSound, "Ping")
         XCTAssertEqual(reloaded.appearance, .native)
+        XCTAssertEqual(reloaded.theme, .dark)
         XCTAssertTrue(reloaded.showPanelOnLaunch)
         XCTAssertEqual(reloaded.glassOpacity, 0.4, accuracy: 0.0001)
     }
@@ -114,16 +117,49 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertEqual(SettingsTab.focusTimer.title, "focus timer")
     }
 
-    func testAppearanceChangeCallback() {
+    func testVisualChangeCallback() {
         let (defaults, name) = makeDefaults()
         defer { defaults.removePersistentDomain(forName: name) }
 
         let store = SettingsStore(defaults: defaults)
         var changes = 0
-        store.onAppearanceChange = { changes += 1 }
+        store.onVisualChange = { changes += 1 }
 
         store.appearance = .native
-        XCTAssertEqual(changes, 1)
+        store.theme = .dark
+        XCTAssertEqual(changes, 2)
+    }
+
+    func testThemeDefaultsToSystemAndPersists() {
+        let (defaults, name) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: name) }
+
+        let store = SettingsStore(defaults: defaults)
+        XCTAssertEqual(store.theme, .system)
+
+        store.theme = .light
+        XCTAssertEqual(SettingsStore(defaults: defaults).theme, .light)
+
+        store.theme = .dark
+        XCTAssertEqual(SettingsStore(defaults: defaults).theme, .dark)
+    }
+
+    func testInvalidThemeFallsBackToSystem() {
+        let (defaults, name) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: name) }
+
+        defaults.set("sepia", forKey: "Bento.theme")
+
+        let store = SettingsStore(defaults: defaults)
+        XCTAssertEqual(store.theme, .system)
+        XCTAssertEqual(defaults.string(forKey: "Bento.theme"), "system")
+    }
+
+    func testThemeTitles() {
+        XCTAssertEqual(ThemeMode.allCases, [.system, .light, .dark])
+        XCTAssertEqual(ThemeMode.system.title, "system")
+        XCTAssertEqual(ThemeMode.light.title, "light")
+        XCTAssertEqual(ThemeMode.dark.title, "dark")
     }
 
     func testAppearanceTitles() {

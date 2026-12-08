@@ -87,30 +87,56 @@ private struct AppearanceSection: View {
     @ObservedObject var settings: SettingsStore
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            SectionHeader("STYLE")
-            Spacer().frame(height: 10)
+        VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 0) {
+                SectionHeader("STYLE")
+                Spacer().frame(height: 10)
 
-            HStack(spacing: 8) {
-                ForEach(AppearanceMode.allCases) { mode in
-                    Chip(
-                        title: mode.title.lowercased(),
-                        isSelected: settings.appearance == mode
-                    ) {
-                        settings.appearance = mode
+                HStack(spacing: 8) {
+                    ForEach(AppearanceMode.allCases) { mode in
+                        Chip(
+                            title: mode.title.lowercased(),
+                            isSelected: settings.appearance == mode
+                        ) {
+                            settings.appearance = mode
+                        }
+                        .accessibilityLabel("\(mode.title) appearance")
                     }
-                    .accessibilityLabel("\(mode.title) appearance")
+                }
+
+                Text("Both use the theme below.")
+                    .font(Typo.caption)
+                    .foregroundStyle(Palette.secondary.opacity(0.8))
+                    .padding(.top, 8)
+
+                if settings.appearance == .native {
+                    Spacer().frame(height: 12)
+                    glassSlider
                 }
             }
 
-            Text("Both follow your system light and dark appearance.")
-                .font(Typo.caption)
-                .foregroundStyle(Palette.secondary.opacity(0.8))
-                .padding(.top, 8)
+            Hairline()
 
-            if settings.appearance == .native {
-                Spacer().frame(height: 12)
-                glassSlider
+            VStack(alignment: .leading, spacing: 0) {
+                SectionHeader("THEME")
+                Spacer().frame(height: 10)
+
+                HStack(spacing: 8) {
+                    ForEach(ThemeMode.allCases) { mode in
+                        Chip(
+                            title: mode.title,
+                            isSelected: settings.theme == mode
+                        ) {
+                            settings.theme = mode
+                        }
+                        .accessibilityLabel("\(mode.title) theme")
+                    }
+                }
+
+                Text("System follows macOS. Light and dark apply to the whole app.")
+                    .font(Typo.caption)
+                    .foregroundStyle(Palette.secondary.opacity(0.8))
+                    .padding(.top, 8)
             }
         }
     }

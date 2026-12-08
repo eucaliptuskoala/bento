@@ -76,17 +76,14 @@ jobs:
 
           Requires macOS 14 Sonoma or newer. The build is universal (Apple Silicon and Intel).
 
-          ## What's new in 0.7.1
+          ## What's new in 0.7.2
 
-          - **Settings are split into three tabs**: **system**, **appearance** and **focus timer**.
-          - Settings now use the same **392 px** height as the panel instead of 420 px, so
-            switching panes no longer changes the window height.
-          - **system** holds launch at login, show panel on launch and updates; **appearance**
-            holds the macOS/Bento style and the glass opacity; **focus timer** holds the three
-            presets and the completion sound.
-          - The selected tab survives an appearance switch but is not persisted between launches.
-          - Settings still scroll when content grows, for example while macOS asks for login
-            item approval.
+          - **Settings → appearance now has a theme choice**: **system**, **light** or **dark**.
+          - **system** follows macOS. **light** and **dark** force that appearance for the
+            whole app: panel, settings, color picker, toast and update window.
+          - The theme is independent of the macOS/Bento style and is saved across launches.
+          - Settings still keep the 392 px height, the three tabs and the glass opacity slider
+            from 0.7.1.
 
           ## Updates
 

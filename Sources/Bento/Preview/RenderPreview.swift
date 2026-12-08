@@ -149,6 +149,7 @@ private func renderSettingsPreviews(to directoryURL: URL) {
     ) -> SettingsStore {
         let settings = SettingsStore(defaults: defaults)
         settings.appearance = appearance
+        settings.theme = .system
         settings.showPanelOnLaunch = false
         settings.glassOpacity = glassOpacity
         settings.focusPresets = SettingsStore.defaultPresets

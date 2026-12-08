@@ -13,6 +13,11 @@ final class PaneState: ObservableObject {
     @Published var pane: Pane = .panel
 }
 
+private struct VisualIdentity: Hashable {
+    let style: AppearanceMode
+    let theme: ThemeMode
+}
+
 struct PaneHostView: View {
     let model: AppModel
     @ObservedObject var settings: SettingsStore
@@ -53,9 +58,9 @@ struct PaneHostView: View {
             }
         }
         // Palette and Typography are global statics, so rebuild the subtree
-        // whenever the visual style can change.
+        // whenever the visual style or theme can change.
         .environment(\.glassOpacity, settings.glassOpacity)
-        .id(settings.appearance)
+        .id(VisualIdentity(style: settings.appearance, theme: settings.theme))
     }
 }
 
@@ -94,10 +99,11 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         model.onLayoutChange = { [weak self] in
             self?.syncContentSize()
         }
-        model.settings.onAppearanceChange = { [weak self] in
+        model.settings.onVisualChange = { [weak self] in
             guard let self else { return }
             self.model.settings.applyAppearance()
             self.rebuildPanelContent()
+            self.refresh(force: true)
         }
         startRefreshing()
     }

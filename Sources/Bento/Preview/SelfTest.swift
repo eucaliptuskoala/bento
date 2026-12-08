@@ -56,6 +56,7 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
 
         checkSettings(settings, defaults: testDefaults)
         checkPanelAppearance(settings, controller: controller)
+        checkTheme(settings, controller: controller)
         checkPanelSizing(model, controller: controller)
         checkDurationRange(model)
         checkTimer(model, controller: controller)
@@ -114,6 +115,9 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
         }
         if settings.appearance != .bento {
             failures.append("unexpected default appearance: \(settings.appearance)")
+        }
+        if settings.theme != .system {
+            failures.append("theme should default to system")
         }
         if settings.showPanelOnLaunch {
             failures.append("show panel on launch should default to false")
@@ -223,6 +227,48 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
         }
         if NSApp.appearance != nil {
             failures.append("bento appearance did not clear the app appearance")
+        }
+    }
+
+    private func checkTheme(_ settings: SettingsStore, controller: StatusItemController) {
+        let systemAppearance = NSApp.effectiveAppearance
+            .bestMatch(from: [.darkAqua, .aqua])
+
+        settings.theme = .light
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        if NSApp.appearance?.name != .aqua {
+            failures.append("light theme did not force the aqua appearance")
+        }
+        if controller.debugPanelAppearanceName != .aqua {
+            failures.append("panel did not follow the light theme")
+        }
+
+        settings.theme = .dark
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        if NSApp.appearance?.name != .darkAqua {
+            failures.append("dark theme did not force the dark aqua appearance")
+        }
+        if controller.debugPanelAppearanceName != .darkAqua {
+            failures.append("panel did not follow the dark theme")
+        }
+
+        // Changing the surface style must not reset the selected theme.
+        let previousAppearance = settings.appearance
+        settings.appearance = previousAppearance == .native ? .bento : .native
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        if settings.theme != .dark {
+            failures.append("style switch reset the theme")
+        }
+        settings.appearance = previousAppearance
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+
+        settings.theme = .system
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        if NSApp.appearance != nil {
+            failures.append("system theme did not clear the app appearance")
+        }
+        if controller.debugPanelAppearanceName != systemAppearance {
+            failures.append("panel did not return to the system appearance")
         }
     }
 
@@ -396,18 +442,42 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
             context: "settings pane"
         )
 
-        // Switching the theme from inside settings must keep the pane and its
-        // selected tab in place.
+        // Switching the surface style or theme from inside settings must keep
+        // the pane and its selected tab in place.
         model.settings.activeSettingsTab = .appearance
         RunLoop.main.run(until: Date().addingTimeInterval(0.2))
         let previousAppearance = model.settings.appearance
         model.settings.appearance = .native
         RunLoop.main.run(until: Date().addingTimeInterval(0.3))
         if !controller.debugIsSettingsPane {
+            failures.append("settings pane closed during a surface style switch")
+        }
+        if model.settings.activeSettingsTab != .appearance {
+            failures.append("surface style switch reset the settings tab")
+        }
+        if abs(controller.debugPopoverSize.height - PanelMetrics.settingsHeight) > 1 {
+            failures.append("settings pane resized during a surface style switch")
+        }
+        checkPopoverGeometry(
+            controller,
+            contentOrigin: startContent.origin,
+            topEdge: startWindow.maxY,
+            context: "settings style switch"
+        )
+        model.settings.appearance = previousAppearance
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+
+        let previousTheme = model.settings.theme
+        model.settings.theme = .dark
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        if !controller.debugIsSettingsPane {
             failures.append("settings pane closed during a theme switch")
         }
         if model.settings.activeSettingsTab != .appearance {
             failures.append("theme switch reset the settings tab")
+        }
+        if NSApp.appearance?.name != .darkAqua {
+            failures.append("theme switch did not force the dark appearance")
         }
         if abs(controller.debugPopoverSize.height - PanelMetrics.settingsHeight) > 1 {
             failures.append("settings pane resized during a theme switch")
@@ -418,7 +488,7 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
             topEdge: startWindow.maxY,
             context: "settings theme switch"
         )
-        model.settings.appearance = previousAppearance
+        model.settings.theme = previousTheme
         model.settings.activeSettingsTab = .system
         RunLoop.main.run(until: Date().addingTimeInterval(0.3))
 

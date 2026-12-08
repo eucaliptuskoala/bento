@@ -15,6 +15,16 @@ public enum AppearanceMode: String, CaseIterable, Identifiable {
     }
 }
 
+public enum ThemeMode: String, CaseIterable, Identifiable {
+    case system
+    case light
+    case dark
+
+    public var id: String { rawValue }
+
+    public var title: String { rawValue }
+}
+
 public enum SettingsTab: String, CaseIterable, Identifiable {
     case system
     case appearance
@@ -46,11 +56,19 @@ public final class SettingsStore: ObservableObject {
     @Published public var appearance: AppearanceMode {
         didSet {
             defaults.set(appearance.rawValue, forKey: Keys.appearance)
-            onAppearanceChange?()
+            onVisualChange?()
         }
     }
 
-    public var onAppearanceChange: (@MainActor () -> Void)?
+    /// Light/dark override for the whole app. `.system` follows macOS.
+    @Published public var theme: ThemeMode {
+        didSet {
+            defaults.set(theme.rawValue, forKey: Keys.theme)
+            onVisualChange?()
+        }
+    }
+
+    public var onVisualChange: (@MainActor () -> Void)?
 
     @Published public var focusPresets: [Int] {
         didSet {
@@ -93,6 +111,7 @@ public final class SettingsStore: ObservableObject {
 
     private enum Keys {
         static let appearance = "Bento.appearance"
+        static let theme = "Bento.theme"
         static let focusPresets = "Bento.focusPresets"
         static let completionSound = "Bento.completionSound"
         static let showPanelOnLaunch = "Bento.showPanelOnLaunch"
@@ -117,6 +136,13 @@ public final class SettingsStore: ObservableObject {
         self.appearance = appearance
         if storedAppearance != appearance.rawValue {
             defaults.set(appearance.rawValue, forKey: Keys.appearance)
+        }
+
+        let storedTheme = defaults.string(forKey: Keys.theme)
+        let theme = ThemeMode(rawValue: storedTheme ?? "") ?? .system
+        self.theme = theme
+        if storedTheme != theme.rawValue {
+            defaults.set(theme.rawValue, forKey: Keys.theme)
         }
 
         let storedPresets = defaults.array(forKey: Keys.focusPresets) as? [Int]
