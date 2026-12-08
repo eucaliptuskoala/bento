@@ -97,7 +97,7 @@ jobs:
             automatically when a break ends. Breaks still start on their own.
           - **Extend +5**: add five minutes to a running or paused focus or break.
           - **Awake until**: keep the Mac awake until a chosen time. A time that already
-            passed means tomorrow, shown as `until tomorrow 18:00`.
+            passed means tomorrow, shown as \`until tomorrow 18:00\`.
           - Settings keep the 392 px three-tab layout from 0.7.1; the new break controls
             live under **focus timer**.
 
