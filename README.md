@@ -9,7 +9,9 @@
 
 One quiet menu bar app for focus, sleep, USB and color.
 
-![Bento panel](docs/panel-light.png)
+<p align="center">
+  <img src="docs/panel-light.png" width="320" alt="Bento panel in light mode">
+</p>
 
 Bento merges four small utilities into a single compact panel:
 
@@ -26,6 +28,26 @@ hairline rules, ultralight timer digits and one persimmon accent. An optional ma
 appearance drops the paper and lets the popover's Liquid Glass surface show through, while
 keeping Bento's own controls and layout. Both styles follow the system light/dark setting,
 and the macOS style has a glass opacity slider for a clearer or more solid surface.
+
+## Screens
+
+<p align="center">
+  <img src="docs/settings-system.png" width="300" alt="Settings, system tab">
+  <img src="docs/settings-appearance.png" width="300" alt="Settings, appearance tab">
+</p>
+<p align="center"><sub>Settings — system and appearance</sub></p>
+
+<p align="center">
+  <img src="docs/settings-focus.png" width="300" alt="Settings, focus timer tab">
+  <img src="docs/settings-native.png" width="300" alt="Settings in the macOS glass style">
+</p>
+<p align="center"><sub>Settings — focus timer and the macOS glass style</sub></p>
+
+<p align="center">
+  <img src="docs/color-light.png" width="300" alt="Color picker">
+  <img src="docs/panel-dark.png" width="300" alt="Bento panel in dark mode">
+</p>
+<p align="center"><sub>Color picker and the dark panel</sub></p>
 
 ## Requirements
 
@@ -49,9 +71,9 @@ needs the Gatekeeper step described below.
 Starting with 0.6.0, Bento checks for updates once a day and offers
 **Check for Updates…** in the right-click menu. Updates are signed with an EdDSA key and
 installed by [Sparkle](https://sparkle-project.org). If you are still on 0.5.0, install
-0.6.0 manually once; every later version can update itself. The Updates section in Settings
-lets you turn automatic checks on or off, run a check immediately and see the last check
-time. Starting with 0.7.0, Bento can also launch at login.
+0.6.0 manually once; every later version can update itself. The Updates section in
+**Settings → system** lets you turn automatic checks on or off, run a check immediately and
+see the last check time. Starting with 0.7.0, Bento can also launch at login.
 
 ## Build and run
 
@@ -95,7 +117,7 @@ uploads the app and rendered previews on every push and pull request.
 - Manual awake durations (`15m`, `30m`, `1h`, `∞`) are independent of the focus timer.
 - Right-click the menu bar icon → **Check for Updates…** to look for a new release
   immediately. Bento also checks once a day in the background unless you turn that off in
-  Settings → Updates.
+  **Settings → system → Updates**.
 - Click the gear in the panel footer (or right-click the menu bar icon → Settings…) to
   open settings; the power icon quits. Settings replace the panel inside the same popover
   and use a fixed 392 px height, matching the empty panel. They are split into **system**,
@@ -118,8 +140,6 @@ uploads the app and rendered previews on every push and pull request.
   automatically and a small non-activating toast confirms it below the menu bar.
 - The panel closes when you switch Spaces and stays attached to the menu bar icon when the
   icon changes between the bento mark and the timer capsule.
-
-![Bento color picker](docs/color-light.png)
 
 ## Preview without launching
 
@@ -213,24 +233,6 @@ open /Applications/Bento.app
 - Launch at login through `SMAppService` with the approval flow — implemented; needs a real
   logout/login to verify on each Mac.
 - USB eject/history, break-length setting and closed-lid sleep are not in v0.7.1.
-
-## Roadmap
-
-0. Skeleton, status item, popover. ✅
-1. Design system, panel on mock data. ✅
-2. Sounds, notifications, menu bar capsule, auto-show. ✅
-3. IOPMAssertion, focus integration. ✅
-4. IOKit USB enumeration, live updates, details. ✅
-5. Settings, adaptive panel, compact empty state, popover fixes. ✅
-6. Settings pane, preset slots. ✅
-7. Liquid Glass native theme with Bento controls, icon footer. ✅
-8. BentoCore unit tests, CI, DMG releases. ✅
-9. Screen color picker, global hotkey, color history. ✅
-10. Sparkle 2 updates with a signed appcast. ✅
-11. Launch at login, system appearance, glass opacity, Updates settings. ✅
-12. Tabbed settings (system, appearance, focus timer) at 392 px. ✅
-13. USB eject/history, break-length setting, accessibility audit. ⏳
-14. Custom Sparkle update window. ⏳
 
 ## License
 
