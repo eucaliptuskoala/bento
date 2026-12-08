@@ -24,6 +24,12 @@ enum Palette {
         themed(native: .separatorColor, light: 0xE4DFD4, dark: 0x2B2925)
     }
 
+    /// Neutral tint drawn over the system glass in the macOS appearance.
+    /// At zero opacity the system material shows through unchanged.
+    static var glassTint: Color {
+        Color(nsColor: .windowBackgroundColor)
+    }
+
     /// Translucent in native so cards read as glass instead of opaque tiles.
     static var card: Color {
         switch Theme.style {

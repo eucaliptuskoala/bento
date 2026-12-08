@@ -39,6 +39,13 @@ func renderPanelPreviews(to directory: String) {
         style: .native,
         to: directoryURL.appendingPathComponent("panel-native-dark.png")
     )
+    render(
+        AppModel.preview(.idle),
+        scheme: .light,
+        style: .native,
+        glassOpacity: 0.5,
+        to: directoryURL.appendingPathComponent("panel-native-tint.png")
+    )
 
     renderPill(scheme: .light, to: directoryURL.appendingPathComponent("pill-light.png"))
     renderPill(scheme: .dark, to: directoryURL.appendingPathComponent("pill-dark.png"))
@@ -132,16 +139,31 @@ private func previewColorModel() -> ColorModel {
 }
 
 @MainActor
-private func renderSettingsPreviews(to directoryURL: URL) {    for scheme in [ColorScheme.light, ColorScheme.dark] {
-        let defaults = UserDefaults(suiteName: "Bento.PreviewDefaults") ?? .standard
+private func renderSettingsPreviews(to directoryURL: URL) {
+    let defaults = UserDefaults(suiteName: "Bento.PreviewDefaults") ?? .standard
+
+    for scheme in [ColorScheme.light, ColorScheme.dark] {
+        Theme.style = .bento
         let settings = SettingsStore(defaults: defaults)
-        settings.appearance = scheme == .dark ? .dark : .light
+        settings.appearance = .bento
+        settings.showPanelOnLaunch = false
+        settings.glassOpacity = 0
         settings.focusPresets = SettingsStore.defaultPresets
         settings.completionSound = SettingsStore.defaultSoundName
 
+        let loginItem = LoginItemModel(controller: PreviewLoginItemController())
+        let updater = UpdaterSettingsModel(updater: PreviewUpdaterController())
+
         let appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
-        let view = SettingsPaneView(settings: settings, onBack: {})
-            .environment(\.colorScheme, scheme)
+        let view = SettingsPaneView(
+            settings: settings,
+            loginItem: loginItem,
+            updater: updater,
+            onBack: {}
+        )
+        .environment(\.colorScheme, scheme)
+        .environment(\.glassOpacity, settings.glassOpacity)
+
         renderView(
             view,
             size: NSSize(width: PanelMetrics.width, height: PanelMetrics.settingsHeight),
@@ -152,19 +174,58 @@ private func renderSettingsPreviews(to directoryURL: URL) {    for scheme in [Co
         )
     }
 
-    let defaults = UserDefaults(suiteName: "Bento.PreviewDefaults") ?? .standard
+    Theme.style = .bento
+    let fullSettings = SettingsStore(defaults: defaults)
+    fullSettings.appearance = .bento
+    fullSettings.showPanelOnLaunch = true
+    fullSettings.focusPresets = SettingsStore.defaultPresets
+    fullSettings.completionSound = SettingsStore.defaultSoundName
+    let fullView = VStack(alignment: .leading, spacing: 0) {
+        SettingsView(
+            settings: fullSettings,
+            loginItem: LoginItemModel(controller: PreviewLoginItemController()),
+            updater: UpdaterSettingsModel(updater: PreviewUpdaterController())
+        )
+        Spacer(minLength: 0)
+    }
+    .padding(16)
+    .frame(width: PanelMetrics.width, height: 760, alignment: .topLeading)
+    .background(BentoSurface())
+    .environment(\.glassOpacity, 0)
+    .environment(\.colorScheme, .light)
+
+    renderView(
+        fullView,
+        size: NSSize(width: PanelMetrics.width, height: 760),
+        appearance: NSAppearance(named: .aqua),
+        to: directoryURL.appendingPathComponent("settings-full.png")
+    )
+
     let nativeSettings = SettingsStore(defaults: defaults)
+    Theme.style = .native
     nativeSettings.appearance = .native
+    nativeSettings.showPanelOnLaunch = false
+    nativeSettings.glassOpacity = 0.35
     nativeSettings.focusPresets = SettingsStore.defaultPresets
     nativeSettings.completionSound = SettingsStore.defaultSoundName
+
+    let nativeLoginItem = LoginItemModel(controller: PreviewLoginItemController())
+    let nativeUpdater = UpdaterSettingsModel(updater: PreviewUpdaterController())
 
     let nativeView = ZStack {
         PreviewBackdrop(scheme: .light)
         PreviewMaterial()
-        SettingsPaneView(settings: nativeSettings, onBack: {})
+        SettingsPaneView(
+            settings: nativeSettings,
+            loginItem: nativeLoginItem,
+            updater: nativeUpdater,
+            onBack: {}
+        )
+        .environment(\.glassOpacity, nativeSettings.glassOpacity)
     }
     .frame(width: PanelMetrics.width, height: PanelMetrics.settingsHeight)
     .environment(\.colorScheme, .light)
+
     renderView(
         nativeView,
         size: NSSize(width: PanelMetrics.width, height: PanelMetrics.settingsHeight),
@@ -321,6 +382,7 @@ private func render(
     _ model: AppModel,
     scheme: ColorScheme,
     style: ThemeStyle = .bento,
+    glassOpacity: Double = 0,
     to url: URL
 ) {
     Theme.style = style
@@ -333,6 +395,7 @@ private func render(
     )
     let panel = PanelView(model: model)
         .environment(\.colorScheme, scheme)
+        .environment(\.glassOpacity, glassOpacity)
 
     let content: AnyView
     if style == .native {

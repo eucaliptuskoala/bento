@@ -16,10 +16,12 @@ final class SettingsStoreTests: XCTestCase {
 
         let store = SettingsStore(defaults: defaults)
 
-        XCTAssertEqual(store.appearance, .system)
+        XCTAssertEqual(store.appearance, .bento)
         XCTAssertEqual(store.focusPresets, [5, 10, 15])
         XCTAssertEqual(store.completionSound, "Glass")
         XCTAssertEqual(store.activePresetSlot, 0)
+        XCTAssertFalse(store.showPanelOnLaunch)
+        XCTAssertEqual(store.glassOpacity, 0)
     }
 
     func testSettingsPersist() {
@@ -29,12 +31,16 @@ final class SettingsStoreTests: XCTestCase {
         let store = SettingsStore(defaults: defaults)
         store.focusPresets = [4, 8, 12]
         store.completionSound = "Ping"
-        store.appearance = .dark
+        store.appearance = .native
+        store.showPanelOnLaunch = true
+        store.glassOpacity = 0.4
 
         let reloaded = SettingsStore(defaults: defaults)
         XCTAssertEqual(reloaded.focusPresets, [4, 8, 12])
         XCTAssertEqual(reloaded.completionSound, "Ping")
-        XCTAssertEqual(reloaded.appearance, .dark)
+        XCTAssertEqual(reloaded.appearance, .native)
+        XCTAssertTrue(reloaded.showPanelOnLaunch)
+        XCTAssertEqual(reloaded.glassOpacity, 0.4, accuracy: 0.0001)
     }
 
     func testSanitizeFillsAndClampsPresets() {
@@ -62,7 +68,7 @@ final class SettingsStoreTests: XCTestCase {
         defaults.set("Nope", forKey: "Bento.completionSound")
 
         let store = SettingsStore(defaults: defaults)
-        XCTAssertEqual(store.appearance, .system)
+        XCTAssertEqual(store.appearance, .bento)
         XCTAssertEqual(store.focusPresets, [5, 10, 15])
         XCTAssertEqual(store.completionSound, "Glass")
     }
@@ -96,14 +102,65 @@ final class SettingsStoreTests: XCTestCase {
         var changes = 0
         store.onAppearanceChange = { changes += 1 }
 
-        store.appearance = .dark
+        store.appearance = .native
         XCTAssertEqual(changes, 1)
     }
 
     func testAppearanceTitles() {
         XCTAssertEqual(AppearanceMode.native.title, "macOS")
-        XCTAssertEqual(AppearanceMode.system.title, "System")
-        XCTAssertEqual(AppearanceMode.light.title, "Light")
-        XCTAssertEqual(AppearanceMode.dark.title, "Dark")
+        XCTAssertEqual(AppearanceMode.bento.title, "Bento")
+        XCTAssertEqual(AppearanceMode.allCases, [.native, .bento])
+    }
+
+    func testLegacyNativeAppearanceIsKept() {
+        let (defaults, name) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: name) }
+
+        defaults.set("native", forKey: "Bento.appearance")
+
+        XCTAssertEqual(SettingsStore(defaults: defaults).appearance, .native)
+    }
+
+    func testLegacyAppearanceModesMigrateToBento() {
+        for legacy in ["system", "light", "dark"] {
+            let (defaults, name) = makeDefaults()
+            defer { defaults.removePersistentDomain(forName: name) }
+
+            defaults.set(legacy, forKey: "Bento.appearance")
+
+            let store = SettingsStore(defaults: defaults)
+            XCTAssertEqual(store.appearance, .bento, "legacy value \(legacy)")
+            XCTAssertEqual(
+                defaults.string(forKey: "Bento.appearance"),
+                "bento",
+                "legacy value \(legacy) should be rewritten"
+            )
+        }
+    }
+
+    func testGlassOpacityIsClampedAndPersisted() {
+        let (defaults, name) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: name) }
+
+        let store = SettingsStore(defaults: defaults)
+        store.glassOpacity = -1
+        XCTAssertEqual(store.glassOpacity, 0)
+
+        store.glassOpacity = 2
+        XCTAssertEqual(store.glassOpacity, 1)
+
+        store.glassOpacity = 0.35
+        XCTAssertEqual(SettingsStore(defaults: defaults).glassOpacity, 0.35, accuracy: 0.0001)
+    }
+
+    func testStoredGlassOpacityIsClamped() {
+        let (defaults, name) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: name) }
+
+        defaults.set(4.5, forKey: "Bento.glassOpacity")
+
+        let store = SettingsStore(defaults: defaults)
+        XCTAssertEqual(store.glassOpacity, 1)
+        XCTAssertEqual(defaults.double(forKey: "Bento.glassOpacity"), 1, accuracy: 0.0001)
     }
 }

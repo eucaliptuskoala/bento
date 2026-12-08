@@ -4,10 +4,83 @@ import SwiftUI
 
 struct SettingsView: View {
     @ObservedObject var settings: SettingsStore
+    let loginItem: LoginItemModel?
+    let updater: UpdaterSettingsModel?
 
-    private var activeSlot: Int {
-        min(max(settings.activePresetSlot, 0), 2)
+    var body: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            GeneralSettingsSection(settings: settings, loginItem: loginItem)
+            Hairline()
+
+            AppearanceSection(settings: settings)
+            Hairline()
+            FocusPresetsSection(settings: settings)
+            Hairline()
+            SoundSection(settings: settings)
+
+            if let updater {
+                Hairline()
+                UpdatesSettingsSection(updater: updater)
+            }
+        }
     }
+}
+
+private struct GeneralSettingsSection: View {
+    @ObservedObject var settings: SettingsStore
+    let loginItem: LoginItemModel?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SectionHeader("GENERAL")
+            Spacer().frame(height: 10)
+
+            if let loginItem {
+                SettingsToggleRow(
+                    title: "Launch at login",
+                    isOn: Binding(
+                        get: { loginItem.isEnabled },
+                        set: { loginItem.setEnabled($0) }
+                    ),
+                    accessibilityLabel: "Launch Bento at login"
+                )
+
+                if loginItem.needsApproval {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("macOS needs approval in System Settings → General → Login Items.")
+                            .font(Typo.caption)
+                            .foregroundStyle(Palette.secondary)
+                        ActionText(title: "open login items", color: Palette.persimmon) {
+                            loginItem.openSystemSettings()
+                        }
+                    }
+                    .padding(.top, 8)
+                }
+
+                if let error = loginItem.lastError {
+                    Text(error)
+                        .font(Typo.caption)
+                        .foregroundStyle(Palette.persimmon)
+                        .padding(.top, 8)
+                }
+
+                Spacer().frame(height: 12)
+            }
+
+            SettingsToggleRow(
+                title: "Show panel on launch",
+                isOn: $settings.showPanelOnLaunch,
+                accessibilityLabel: "Show the Bento panel when the app launches"
+            )
+        }
+        .onAppear {
+            loginItem?.refresh()
+        }
+    }
+}
+
+private struct AppearanceSection: View {
+    @ObservedObject var settings: SettingsStore
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -22,13 +95,68 @@ struct SettingsView: View {
                     ) {
                         settings.appearance = mode
                     }
+                    .accessibilityLabel("\(mode.title) appearance")
                 }
             }
 
-            Spacer().frame(height: 20)
-            Hairline()
-            Spacer().frame(height: 20)
+            Text("Both follow your system light and dark appearance.")
+                .font(Typo.caption)
+                .foregroundStyle(Palette.secondary.opacity(0.8))
+                .padding(.top, 8)
 
+            if settings.appearance == .native {
+                Spacer().frame(height: 12)
+                glassSlider
+            }
+        }
+    }
+
+    private var glassSlider: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("GLASS OPACITY")
+                    .font(Typo.caption)
+                    .foregroundStyle(Palette.secondary)
+                Spacer(minLength: 8)
+                Text("\(Int((settings.glassOpacity * 100).rounded()))%")
+                    .font(Typo.monoSmall)
+                    .foregroundStyle(Palette.secondary)
+            }
+
+            Slider(
+                value: Binding(
+                    get: { settings.glassOpacity },
+                    set: { settings.glassOpacity = $0 }
+                ),
+                in: 0...1
+            )
+            .controlSize(.small)
+            .tint(Palette.persimmon)
+            .accessibilityLabel("Glass opacity")
+            .accessibilityValue(
+                "\(Int((settings.glassOpacity * 100).rounded())) percent"
+            )
+
+            HStack {
+                Text("clear")
+                Spacer()
+                Text("solid")
+            }
+            .font(Typo.caption)
+            .foregroundStyle(Palette.secondary.opacity(0.7))
+        }
+    }
+}
+
+private struct FocusPresetsSection: View {
+    @ObservedObject var settings: SettingsStore
+
+    private var activeSlot: Int {
+        min(max(settings.activePresetSlot, 0), 2)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
             SectionHeader("FOCUS PRESETS", trailing: "1–120 min")
             Spacer().frame(height: 10)
 
@@ -52,18 +180,40 @@ struct SettingsView: View {
             ) { minutes in
                 setPreset(activeSlot, to: minutes)
             }
+        }
+    }
 
-            Spacer().frame(height: 16)
-            Hairline()
-            Spacer().frame(height: 20)
+    private func presetValue(_ index: Int) -> Int {
+        guard settings.focusPresets.indices.contains(index) else {
+            return SettingsStore.defaultPresets[index]
+        }
+        return settings.focusPresets[index]
+    }
 
+    private func setPreset(_ index: Int, to minutes: Int) {
+        var presets = settings.focusPresets
+        guard presets.indices.contains(index) else { return }
+        let clamped = SettingsStore.clampedPreset(minutes)
+        guard presets[index] != clamped else { return }
+        presets[index] = clamped
+        settings.focusPresets = presets
+    }
+}
+
+private struct SoundSection: View {
+    @ObservedObject var settings: SettingsStore
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
             SectionHeader("SOUND")
             Spacer().frame(height: 10)
 
             HStack(spacing: 12) {
                 soundMenu
                 ActionText(title: "play", color: Palette.secondary) {
-                    NotificationService.shared.playChime(soundName: settings.completionSound)
+                    NotificationService.shared.playChime(
+                        soundName: settings.completionSound
+                    )
                 }
                 Spacer(minLength: 0)
             }
@@ -72,8 +222,6 @@ struct SettingsView: View {
                 .font(Typo.caption)
                 .foregroundStyle(Palette.secondary.opacity(0.8))
                 .padding(.top, 10)
-
-            Spacer(minLength: 0)
         }
     }
 
@@ -106,21 +254,98 @@ struct SettingsView: View {
         )
         .fixedSize()
     }
+}
 
-    private func presetValue(_ index: Int) -> Int {
-        guard settings.focusPresets.indices.contains(index) else {
-            return SettingsStore.defaultPresets[index]
+private struct UpdatesSettingsSection: View {
+    @ObservedObject var updater: UpdaterSettingsModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SectionHeader("UPDATES")
+            Spacer().frame(height: 10)
+
+            SettingsToggleRow(
+                title: "Check for updates automatically",
+                isOn: Binding(
+                    get: { updater.automaticallyChecksForUpdates },
+                    set: { updater.setAutomaticallyChecksForUpdates($0) }
+                ),
+                accessibilityLabel: "Check for updates automatically"
+            )
+
+            Spacer().frame(height: 10)
+
+            HStack(spacing: 12) {
+                Button("check now") {
+                    updater.checkForUpdates()
+                }
+                .buttonStyle(.plain)
+                .font(Typo.action)
+                .foregroundStyle(
+                    updater.canCheckForUpdates ? Palette.persimmon : Palette.secondary
+                )
+                .disabled(!updater.canCheckForUpdates)
+                .accessibilityLabel("Check for updates now")
+
+                Spacer(minLength: 0)
+            }
+
+            Spacer().frame(height: 6)
+
+            Text(lastCheckedText)
+                .font(Typo.caption)
+                .foregroundStyle(Palette.secondary)
+
+            Spacer().frame(height: 4)
+
+            Text(versionText)
+                .font(Typo.caption)
+                .foregroundStyle(Palette.secondary.opacity(0.8))
         }
-        return settings.focusPresets[index]
     }
 
-    private func setPreset(_ index: Int, to minutes: Int) {
-        var presets = settings.focusPresets
-        guard presets.indices.contains(index) else { return }
-        let clamped = SettingsStore.clampedPreset(minutes)
-        guard presets[index] != clamped else { return }
-        presets[index] = clamped
-        settings.focusPresets = presets
+    private var lastCheckedText: String {
+        guard let date = updater.lastUpdateCheckDate else {
+            return "never checked"
+        }
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .short
+        return "last checked \(formatter.string(from: date))"
+    }
+
+    private var versionText: String {
+        let version = Bundle.main.object(
+            forInfoDictionaryKey: "CFBundleShortVersionString"
+        ) as? String ?? "development"
+        let build = Bundle.main.object(
+            forInfoDictionaryKey: "CFBundleVersion"
+        ) as? String ?? "—"
+        return "Bento \(version) (\(build))"
+    }
+}
+
+private struct SettingsToggleRow: View {
+    let title: String
+    let isOn: Binding<Bool>
+    let accessibilityLabel: String
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(title)
+                .font(Typo.body)
+                .foregroundStyle(Palette.ink)
+                .accessibilityHidden(true)
+
+            Spacer(minLength: 8)
+
+            Toggle("", isOn: isOn)
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.small)
+                .tint(Palette.persimmon)
+                .accessibilityLabel(accessibilityLabel)
+        }
     }
 }
 
@@ -171,5 +396,6 @@ private struct PresetSlot: View {
         .buttonStyle(.plain)
         .onHover { hover.isHovering = $0 }
         .accessibilityLabel("Preset \(index + 1), \(value) minutes")
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

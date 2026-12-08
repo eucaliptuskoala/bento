@@ -38,6 +38,34 @@ if CommandLine.arguments.contains("--self-test") {
     exit(0)
 }
 
+if CommandLine.arguments.contains("--login-item-status")
+    || CommandLine.arguments.contains("--login-item-register")
+    || CommandLine.arguments.contains("--login-item-unregister") {
+    guard Bundle.main.bundleURL.pathExtension == "app" else {
+        print("Run login-item diagnostics from Bento.app")
+        exit(1)
+    }
+    MainActor.assumeIsolated {
+        let loginItem = SMAppServiceLoginItem()
+        if CommandLine.arguments.contains("--login-item-register") {
+            do {
+                try loginItem.register()
+            } catch {
+                print("register error: \(error)")
+            }
+        }
+        if CommandLine.arguments.contains("--login-item-unregister") {
+            do {
+                try loginItem.unregister()
+            } catch {
+                print("unregister error: \(error)")
+            }
+        }
+        print("loginItemStatus=\(loginItem.status)")
+    }
+    exit(0)
+}
+
 if CommandLine.arguments.contains("--usb-dump") {
     let stats = USBEnumerator.debugStats()
     let devices = USBEnumerator.snapshot()

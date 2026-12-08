@@ -4,15 +4,10 @@ import BentoCore
 extension SettingsStore {
     func applyAppearance() {
         Theme.style = appearance == .native ? .native : .bento
-
-        switch appearance {
-        case .native, .system:
-            NSApplication.shared.appearance = nil
-        case .light:
-            NSApplication.shared.appearance = NSAppearance(named: .aqua)
-        case .dark:
-            NSApplication.shared.appearance = NSAppearance(named: .darkAqua)
-        }
+        // Bento's paper theme follows the system light/dark setting; the macOS
+        // theme relies on the popover's own glass material. Neither should
+        // force an app-wide appearance.
+        NSApplication.shared.appearance = nil
     }
 
     static var availableSoundNames: [String] {

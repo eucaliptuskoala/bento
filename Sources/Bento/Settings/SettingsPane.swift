@@ -3,6 +3,8 @@ import SwiftUI
 
 struct SettingsPaneView: View {
     @ObservedObject var settings: SettingsStore
+    let loginItem: LoginItemModel?
+    let updater: UpdaterSettingsModel?
     let onBack: () -> Void
 
     var body: some View {
@@ -19,9 +21,17 @@ struct SettingsPaneView: View {
             Hairline()
             Spacer().frame(height: 14)
 
-            SettingsView(settings: settings)
-
-            Spacer(minLength: 0)
+            ScrollView(.vertical, showsIndicators: true) {
+                SettingsView(
+                    settings: settings,
+                    loginItem: loginItem,
+                    updater: updater
+                )
+                .padding(.trailing, 2)
+                .padding(.bottom, 4)
+            }
+            .frame(maxHeight: .infinity)
+            .scrollBounceBehavior(.basedOnSize)
         }
         .padding(16)
         .frame(
@@ -29,6 +39,6 @@ struct SettingsPaneView: View {
             height: PanelMetrics.settingsHeight,
             alignment: .topLeading
         )
-        .background(Palette.paper)
+        .background(BentoSurface())
     }
 }

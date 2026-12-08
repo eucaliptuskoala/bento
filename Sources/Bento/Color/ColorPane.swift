@@ -59,7 +59,7 @@ struct ColorPaneView: View {
             height: PanelMetrics.colorHeight,
             alignment: .topLeading
         )
-        .background(Palette.paper)
+        .background(BentoSurface())
     }
 
     private var header: some View {

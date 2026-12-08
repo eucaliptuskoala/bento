@@ -35,7 +35,12 @@ struct PaneHostView: View {
                     onOpenColor: onOpenColor
                 )
             case .settings:
-                SettingsPaneView(settings: settings, onBack: onBack)
+                SettingsPaneView(
+                    settings: settings,
+                    loginItem: model.loginItem,
+                    updater: model.updater,
+                    onBack: onBack
+                )
             case .color:
                 ColorPaneView(
                     model: model.color,
@@ -49,6 +54,7 @@ struct PaneHostView: View {
         }
         // Palette and Typography are global statics, so rebuild the subtree
         // whenever the visual style can change.
+        .environment(\.glassOpacity, settings.glassOpacity)
         .id(settings.appearance)
     }
 }
@@ -65,7 +71,6 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     private let popover = NSPopover()
     private let stablePopover: Bool
     private let animatesPopover: Bool
-    private let onCheckForUpdates: (() -> Void)?
     private let paneState = PaneState()
     private let sampler = ScreenColorSampler()
     private let toast = ColorToastController()
@@ -77,13 +82,11 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     init(
         model: AppModel,
         stablePopover: Bool = false,
-        animatesPopover: Bool = true,
-        onCheckForUpdates: (() -> Void)? = nil
+        animatesPopover: Bool = true
     ) {
         self.model = model
         self.stablePopover = stablePopover
         self.animatesPopover = animatesPopover
-        self.onCheckForUpdates = onCheckForUpdates
         self.statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         super.init()
         configure()
@@ -447,7 +450,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             keyEquivalent: ","
         )
         settingsItem.target = self
-        if onCheckForUpdates != nil {
+        if model.updater != nil {
             let updatesItem = menu.addItem(
                 withTitle: "Check for Updates…",
                 action: #selector(checkForUpdatesFromMenu),
@@ -489,7 +492,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     @objc private func checkForUpdatesFromMenu() {
         // Let menu tracking finish before Sparkle presents its window.
         DispatchQueue.main.async { [weak self] in
-            self?.onCheckForUpdates?()
+            self?.model.updater?.checkForUpdates()
         }
     }
 }

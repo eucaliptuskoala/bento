@@ -21,6 +21,8 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
             settings: settings,
             color: ColorModel(defaults: defaults)
         )
+        model.loginItem = LoginItemModel(controller: PreviewLoginItemController())
+        model.updater = UpdaterSettingsModel(updater: PreviewUpdaterController())
         self.model = model
 
         let controller = StatusItemController(model: model, animatesPopover: false)
@@ -110,6 +112,38 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
         if settings.completionSound != SettingsStore.defaultSoundName {
             failures.append("unexpected default sound: \(settings.completionSound)")
         }
+        if settings.appearance != .bento {
+            failures.append("unexpected default appearance: \(settings.appearance)")
+        }
+        if settings.showPanelOnLaunch {
+            failures.append("show panel on launch should default to false")
+        }
+        if settings.glassOpacity != 0 {
+            failures.append("glass opacity should default to zero")
+        }
+
+        settings.showPanelOnLaunch = true
+        settings.glassOpacity = 0.5
+        settings.appearance = .native
+
+        let reloadedPreferences = SettingsStore(defaults: defaults)
+        if !reloadedPreferences.showPanelOnLaunch {
+            failures.append("show panel on launch did not persist")
+        }
+        if abs(reloadedPreferences.glassOpacity - 0.5) > 0.0001 {
+            failures.append("glass opacity did not persist: \(reloadedPreferences.glassOpacity)")
+        }
+        if reloadedPreferences.appearance != .native {
+            failures.append("appearance did not persist: \(reloadedPreferences.appearance)")
+        }
+
+        settings.glassOpacity = 2
+        if settings.glassOpacity != 1 {
+            failures.append("glass opacity was not clamped: \(settings.glassOpacity)")
+        }
+        settings.glassOpacity = 0
+        settings.showPanelOnLaunch = false
+        settings.appearance = .bento
 
         settings.focusPresets = [4, 8, 12]
         let reloaded = SettingsStore(defaults: defaults)
@@ -130,67 +164,55 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
         controller.debugClosePopover()
         RunLoop.main.run(until: Date().addingTimeInterval(0.3))
 
-        settings.appearance = .dark
+        let systemAppearance = NSApp.effectiveAppearance
+            .bestMatch(from: [.darkAqua, .aqua])
+
+        settings.appearance = .bento
         RunLoop.main.run(until: Date().addingTimeInterval(0.2))
         controller.show()
         RunLoop.main.run(until: Date().addingTimeInterval(0.4))
 
         if !controller.debugIsPopoverShown {
-            failures.append("panel did not reopen after switching to dark")
+            failures.append("panel did not reopen in bento appearance")
         }
-        if controller.debugPanelAppearanceName != .darkAqua {
-            failures.append("panel did not switch to dark appearance")
+        if Theme.style != .bento {
+            failures.append("bento appearance did not set the paper theme")
         }
-        if NSApp.appearance?.name != .darkAqua {
-            failures.append("dark appearance was not applied")
+        if NSApp.appearance != nil {
+            failures.append("bento appearance forced an app appearance")
+        }
+        if controller.debugPanelAppearanceName != systemAppearance {
+            failures.append("bento panel does not follow the system appearance")
         }
 
         // Switch while the popover is open: the hosting view must re-theme in place.
-        settings.appearance = .light
+        settings.appearance = .native
         RunLoop.main.run(until: Date().addingTimeInterval(0.4))
 
-        if controller.debugPanelAppearanceName != .aqua {
-            failures.append("panel did not switch to light while open")
-        }
-        if NSApp.appearance?.name != .aqua {
-            failures.append("light appearance was not applied")
-        }
         if !controller.debugIsPopoverShown {
             failures.append("panel closed during a live appearance switch")
         }
-
-        controller.debugClosePopover()
-        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
-        settings.appearance = .native
-        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
-        controller.show()
-        RunLoop.main.run(until: Date().addingTimeInterval(0.4))
-
         if Theme.style != .native {
-            failures.append("macOS appearance did not switch the theme style")
+            failures.append("macOS appearance did not set the glass theme")
         }
         if NSApp.appearance != nil {
-            failures.append("macOS appearance did not follow the system")
+            failures.append("macOS appearance forced an app appearance")
         }
-        if !controller.debugIsPopoverShown {
-            failures.append("panel did not reopen in macOS appearance")
+        if controller.debugPanelAppearanceName != systemAppearance {
+            failures.append("macOS panel does not follow the system appearance")
         }
 
-        controller.debugClosePopover()
+        settings.appearance = .bento
         RunLoop.main.run(until: Date().addingTimeInterval(0.3))
-        settings.appearance = .system
-        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
-        controller.show()
-        RunLoop.main.run(until: Date().addingTimeInterval(0.4))
 
-        if NSApp.appearance != nil {
-            failures.append("system appearance was not restored")
+        if !controller.debugIsPopoverShown {
+            failures.append("panel closed while restoring bento appearance")
         }
         if Theme.style != .bento {
-            failures.append("system appearance did not restore the bento theme")
+            failures.append("bento appearance did not restore the paper theme")
         }
-        if !controller.debugIsPopoverShown {
-            failures.append("panel did not reopen after restoring system appearance")
+        if NSApp.appearance != nil {
+            failures.append("bento appearance did not clear the app appearance")
         }
     }
 

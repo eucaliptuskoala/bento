@@ -24,7 +24,8 @@ The panel starts at 344×392 when no USB devices are connected, grows with the d
 up to 344×518 and then scrolls. The default visual language is paper and ink: warm neutrals,
 hairline rules, ultralight timer digits and one persimmon accent. An optional macOS
 appearance drops the paper and lets the popover's Liquid Glass surface show through, while
-keeping Bento's own controls and layout.
+keeping Bento's own controls and layout. Both styles follow the system light/dark setting,
+and the macOS style has a glass opacity slider for a clearer or more solid surface.
 
 ## Requirements
 
@@ -48,7 +49,9 @@ needs the Gatekeeper step described below.
 Starting with 0.6.0, Bento checks for updates once a day and offers
 **Check for Updates…** in the right-click menu. Updates are signed with an EdDSA key and
 installed by [Sparkle](https://sparkle-project.org). If you are still on 0.5.0, install
-0.6.0 manually once; every later version can update itself.
+0.6.0 manually once; every later version can update itself. The Updates section in Settings
+lets you turn automatic checks on or off, run a check immediately and see the last check
+time. Starting with 0.7.0, Bento can also launch at login.
 
 ## Build and run
 
@@ -91,14 +94,21 @@ uploads the app and rendered previews on every push and pull request.
   `Focus session` while that is the reason the Mac stays awake.
 - Manual awake durations (`15m`, `30m`, `1h`, `∞`) are independent of the focus timer.
 - Right-click the menu bar icon → **Check for Updates…** to look for a new release
-  immediately. Bento also checks once a day in the background.
+  immediately. Bento also checks once a day in the background unless you turn that off in
+  Settings → Updates.
 - Click the gear in the panel footer (or right-click the menu bar icon → Settings…) to
   open settings; the power icon quits. Settings replace the panel inside the same popover
-  with a `back` link. Choose the macOS, System, Light or Dark appearance, edit the three
-  focus presets and pick the completion sound. `macOS` uses the native popover glass and
-  system colors but keeps Bento's controls; `System` keeps the paper theme while following
-  the system light/dark scheme. Sound choices are the built-in macOS sounds; Glass is the
-  default.
+  with a `back` link and scroll if the window is too short. Choose the macOS or Bento
+  appearance, adjust the macOS glass opacity, edit the three focus presets, pick the
+  completion sound, enable **Launch at login**, choose whether the panel opens on launch
+  and manage updates. `macOS` uses the native popover glass and system colors but keeps
+  Bento's controls; `Bento` paints the paper theme. Both follow the system light/dark
+  setting. Sound choices are the built-in macOS sounds; Glass is the default.
+- **Launch at login** registers Bento with macOS Login Items. If macOS asks for approval,
+  the setting shows an **open login items** link to System Settings → General → Login Items.
+- **Show panel on launch** is off by default, so Bento starts quietly in the menu bar.
+- **Check for updates automatically** persists your choice; **check now** runs a check
+  immediately and the section shows the current version and the last check time.
 - Click the eyedropper in the footer (or right-click the menu bar icon → Pick Color…) to
   open the COLOR pane. Use the system loupe to sample any pixel; the color is copied as
   `#RRGGBB` and added to the eight recent slots. Click a recent color to reuse and copy it,
@@ -129,10 +139,16 @@ panes, the menu bar pill and icon. The app icon can be regenerated with
 .build/debug/Bento --hold-awake 30  # hold an assertion, then release
 ```
 
+From the app bundle, `--login-item-status`, `--login-item-register` and
+`--login-item-unregister` print and change the real `SMAppService` login item; use them only
+for manual diagnostics.
+
 The self-test is the GUI-level complement to the unit tests. It covers the 1–120 minute
-clamp, settings persistence, live appearance switching (including the native glass theme),
-the settings and color panes, popover geometry across pane changes, adaptive panel height,
-the actual popover window resize, the color toast and the global hotkey registrations.
+clamp, settings persistence (including the new appearance, glass opacity and show-panel
+flag), live appearance switching, the settings and color panes, popover geometry
+across pane changes, adaptive panel height, the actual popover window resize, the color
+toast and the global hotkey registrations. Launch at login and update checks use fakes in
+the self-test so it never touches your real Login Items or Sparkle state.
 
 Check the assertion externally with `pmset -g assertions | grep -i bento`.
 
@@ -146,10 +162,10 @@ bash scripts/package.sh
 ```
 
 This builds a universal release bundle and writes both
-`build/dist/Bento-0.6.0.zip` and `build/dist/Bento-0.6.0.dmg`. The DMG contains Bento
+`build/dist/Bento-0.7.0.zip` and `build/dist/Bento-0.7.0.dmg`. The DMG contains Bento
 and an Applications shortcut for drag-to-install.
 
-Pushing a tag like `v0.6.0` runs the release workflow: it checks that the tag matches
+Pushing a tag like `v0.7.0` runs the release workflow: it checks that the tag matches
 `Info.plist`, runs the unit tests and GUI self-test, rebuilds both artifacts, generates
 a signed `appcast.xml`, writes `SHA256SUMS.txt` and publishes a GitHub Release. The
 workflow uses ad-hoc signing; see the Gatekeeper note below.
@@ -182,8 +198,9 @@ open /Applications/Bento.app
   auto-show and the menu bar capsule — working.
 - Color picker with the system loupe, HEX/RGB/HSL output, eight persisted recent colors,
   `⌃⌥C` from anywhere, automatic HEX copy and the confirmation toast — working.
-- Settings pane inside the popover (macOS/System/Light/Dark appearance, preset slots,
-  completion sound) — working and persisted in `UserDefaults`.
+- Settings pane inside the popover (macOS/Bento appearance, glass opacity, preset slots,
+  completion sound, launch at login, show panel on launch, updates) — working and persisted
+  in `UserDefaults`; the pane scrolls at 420 px height.
 - Adaptive panel height, compact USB empty state, Space-change dismissal and status icon
   anchoring — working.
 - System notifications are wired, but macOS may deny the permission for an ad-hoc signed build;
@@ -192,7 +209,9 @@ open /Applications/Bento.app
   device plugged in for an end-to-end check on this Mac.
 - Unit tests, GitHub Actions CI and tagged releases with a DMG, zip and checksums — working.
 - Automatic updates through Sparkle 2 with an EdDSA-signed appcast — working.
-- Launch at login, USB eject/history, break-length setting and closed-lid sleep are not in v0.6.0.
+- Launch at login through `SMAppService` with the approval flow — implemented; needs a real
+  logout/login to verify on each Mac.
+- USB eject/history, break-length setting and closed-lid sleep are not in v0.7.0.
 
 ## Roadmap
 
@@ -207,7 +226,9 @@ open /Applications/Bento.app
 8. BentoCore unit tests, CI, DMG releases. ✅
 9. Screen color picker, global hotkey, color history. ✅
 10. Sparkle 2 updates with a signed appcast. ✅
-11. Launch at login, USB eject/history. ⏳
+11. Launch at login, system appearance, glass opacity, Updates settings. ✅
+12. USB eject/history, break-length setting, accessibility audit. ⏳
+13. Custom Sparkle update window. ⏳
 
 ## License
 

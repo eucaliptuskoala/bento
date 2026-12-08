@@ -104,6 +104,7 @@ struct Chip: View {
         }
         .buttonStyle(.plain)
         .onHover { hover.isHovering = $0 }
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 

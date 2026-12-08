@@ -9,6 +9,8 @@ public final class AppModel {
     public let usb: USBModel
     public let settings: SettingsStore
     public let color: ColorModel
+    public var loginItem: LoginItemModel?
+    public var updater: UpdaterSettingsModel?
     public var expandedDeviceIDs: Set<String> = []
     public var onPhaseFinished: (@MainActor (PomodoroEngine.Phase) -> Void)?
     public var onLayoutChange: (@MainActor () -> Void)?

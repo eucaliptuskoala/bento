@@ -69,6 +69,6 @@ struct PanelView: View {
             height: PanelMetrics.panelHeight(for: model),
             alignment: .topLeading
         )
-        .background(Palette.paper)
+        .background(BentoSurface())
     }
 }

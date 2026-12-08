@@ -3,18 +3,14 @@ import Foundation
 
 public enum AppearanceMode: String, CaseIterable, Identifiable {
     case native
-    case system
-    case light
-    case dark
+    case bento
 
     public var id: String { rawValue }
 
     public var title: String {
         switch self {
         case .native: return "macOS"
-        case .system: return "System"
-        case .light: return "Light"
-        case .dark: return "Dark"
+        case .bento: return "Bento"
         }
     }
 }
@@ -29,6 +25,7 @@ public final class SettingsStore: ObservableObject {
         "Glass", "Ping", "Pop", "Tink", "Purr", "Submarine",
         "Basso", "Blow", "Bottle", "Frog", "Funk", "Hero", "Morse", "Sosumi"
     ]
+    public static let defaultGlassOpacity: Double = 0
 
     @Published public var appearance: AppearanceMode {
         didSet {
@@ -51,6 +48,26 @@ public final class SettingsStore: ObservableObject {
         }
     }
 
+    @Published public var showPanelOnLaunch: Bool {
+        didSet {
+            defaults.set(showPanelOnLaunch, forKey: Keys.showPanelOnLaunch)
+        }
+    }
+
+    @Published private var glassOpacityStorage: Double
+
+    /// Opacity of the neutral tint drawn over the system glass in the macOS
+    /// appearance. 0 keeps the system material fully visible; 1 is solid.
+    public var glassOpacity: Double {
+        get { glassOpacityStorage }
+        set {
+            let clamped = Self.clampedGlassOpacity(newValue)
+            guard clamped != glassOpacityStorage else { return }
+            glassOpacityStorage = clamped
+            defaults.set(clamped, forKey: Keys.glassOpacity)
+        }
+    }
+
     /// Selected preset slot in the settings pane. Transient, never persisted.
     @Published public var activePresetSlot = 0
 
@@ -58,6 +75,8 @@ public final class SettingsStore: ObservableObject {
         static let appearance = "Bento.appearance"
         static let focusPresets = "Bento.focusPresets"
         static let completionSound = "Bento.completionSound"
+        static let showPanelOnLaunch = "Bento.showPanelOnLaunch"
+        static let glassOpacity = "Bento.glassOpacity"
     }
 
     private let defaults: UserDefaults
@@ -66,8 +85,19 @@ public final class SettingsStore: ObservableObject {
         self.defaults = defaults
 
         let storedAppearance = defaults.string(forKey: Keys.appearance)
-            ?? AppearanceMode.system.rawValue
-        self.appearance = AppearanceMode(rawValue: storedAppearance) ?? .system
+        let appearance: AppearanceMode
+        switch storedAppearance {
+        case AppearanceMode.native.rawValue:
+            appearance = .native
+        case AppearanceMode.bento.rawValue, "system", "light", "dark":
+            appearance = .bento
+        default:
+            appearance = .bento
+        }
+        self.appearance = appearance
+        if storedAppearance != appearance.rawValue {
+            defaults.set(appearance.rawValue, forKey: Keys.appearance)
+        }
 
         let storedPresets = defaults.array(forKey: Keys.focusPresets) as? [Int]
             ?? Self.defaultPresets
@@ -78,6 +108,19 @@ public final class SettingsStore: ObservableObject {
         self.completionSound = Self.soundNames.contains(storedSound)
             ? storedSound
             : Self.defaultSoundName
+
+        self.showPanelOnLaunch = defaults.object(forKey: Keys.showPanelOnLaunch) as? Bool
+            ?? false
+
+        let storedGlassOpacity = (defaults.object(forKey: Keys.glassOpacity) as? NSNumber)?
+            .doubleValue
+        let glassOpacity = Self.clampedGlassOpacity(
+            storedGlassOpacity ?? Self.defaultGlassOpacity
+        )
+        self.glassOpacityStorage = glassOpacity
+        if storedGlassOpacity != glassOpacity {
+            defaults.set(glassOpacity, forKey: Keys.glassOpacity)
+        }
     }
 
     public static func sanitize(_ presets: [Int]) -> [Int] {
@@ -90,5 +133,10 @@ public final class SettingsStore: ObservableObject {
 
     public static func clampedPreset(_ minutes: Int) -> Int {
         min(max(minutes, minPresetMinutes), maxPresetMinutes)
+    }
+
+    public static func clampedGlassOpacity(_ value: Double) -> Double {
+        guard value.isFinite else { return defaultGlassOpacity }
+        return min(max(value, 0), 1)
     }
 }

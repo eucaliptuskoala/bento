@@ -22,6 +22,7 @@ let package = Package(
             ],
             path: "Sources/Bento",
             linkerSettings: [
+                .linkedFramework("ServiceManagement"),
                 .unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])
             ]
         ),

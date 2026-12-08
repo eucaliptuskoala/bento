@@ -5,16 +5,17 @@ import BentoCore
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let model = AppDelegate.makeModel()
     private var statusController: StatusItemController?
-    private var updaterController: UpdaterController?
+    private var sparkleUpdater: SparkleUpdaterController?
+    private var loginItemModel: LoginItemModel?
     private var hotKeyManager: HotKeyManager?
 
-    private static func makeUpdaterController() -> UpdaterController? {
+    private static func makeUpdaterController() -> SparkleUpdaterController? {
         guard Bundle.main.bundleURL.pathExtension == "app",
               Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") != nil,
               Bundle.main.object(forInfoDictionaryKey: "SUPublicEDKey") != nil else {
             return nil
         }
-        return UpdaterController()
+        return SparkleUpdaterController()
     }
 
     private static func makeModel() -> AppModel {
@@ -37,13 +38,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         model.settings.applyAppearance()
         NotificationService.shared.prepare()
-        updaterController = Self.makeUpdaterController()
-        statusController = StatusItemController(
-            model: model,
-            onCheckForUpdates: updaterController == nil ? nil : { [weak self] in
-                self?.updaterController?.checkForUpdates()
-            }
-        )
+
+        if let updater = Self.makeUpdaterController() {
+            sparkleUpdater = updater
+            model.updater = UpdaterSettingsModel(updater: updater)
+        }
+
+        if Bundle.main.bundleURL.pathExtension == "app" {
+            let loginItem = LoginItemModel(controller: SMAppServiceLoginItem())
+            loginItemModel = loginItem
+            model.loginItem = loginItem
+        }
+
+        statusController = StatusItemController(model: model)
 
         model.onPhaseFinished = { [weak self] phase in
             self?.handlePhaseFinished(phase)
@@ -59,7 +66,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ))
 
         if ProcessInfo.processInfo.environment["BENTO_SHOW_PANEL_ON_LAUNCH"] == "1"
-            || CommandLine.arguments.contains("--show-panel") {
+            || CommandLine.arguments.contains("--show-panel")
+            || model.settings.showPanelOnLaunch {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
                 self?.statusController?.show()
             }
@@ -81,6 +89,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         NotificationService.shared.playChime(soundName: model.settings.completionSound)
         statusController?.show()
+    }
+
+    func applicationDidBecomeActive(_ notification: Notification) {
+        // The user may have approved Bento in System Settings while the app
+        // was inactive; pick up the new SMAppService status.
+        loginItemModel?.refresh()
     }
 
     func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool {

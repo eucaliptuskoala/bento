@@ -76,11 +76,22 @@ jobs:
 
           Requires macOS 14 Sonoma or newer. The build is universal (Apple Silicon and Intel).
 
+          ## What's new in 0.7.0
+
+          - **Launch at login** through macOS Login Items, with an approval link when macOS asks.
+          - **Show panel on launch** is now a setting and stays off by default.
+          - **Settings → Updates** with an automatic-check toggle, **check now**, the current
+            version and the last check time.
+          - Appearance is now just **macOS** (system glass) and **Bento** (paper); both follow
+            the system light/dark setting.
+          - A **glass opacity** slider for the macOS appearance.
+          - Settings scrolls instead of clipping, and the new controls have VoiceOver labels.
+
           ## Updates
 
-          Bento 0.6.0 is the first release with automatic updates. If you are on 0.5.0
-          or older, install this release manually once; later versions arrive through
-          **Check for Updates…** in the right-click menu.
+          Bento 0.6.0 introduced automatic updates. If you are on 0.5.0 or older, install
+          this release manually once; later versions arrive through **Check for Updates…**
+          in the right-click menu or **Settings → Updates**.
 
           ## Checksums
 
