@@ -68,86 +68,93 @@ func renderPanelPreviews(to directory: String) {
 
 @MainActor
 private func renderColorPreviews(to directoryURL: URL) {
-    for scheme in [ColorScheme.light, ColorScheme.dark] {
-        Theme.style = .bento
+    let size = NSSize(width: PanelMetrics.width, height: PanelMetrics.colorHeight)
+    let model = previewColorModel()
+
+    func renderColor(
+        _ model: ColorModel,
+        tab: ColorPaneTab,
+        scheme: ColorScheme,
+        style: ThemeStyle,
+        filename: String
+    ) {
+        Theme.style = style
         let appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
+        let state = ColorPaneState()
+        state.tab = tab
+        state.format = model.current == nil ? .hex : .swiftUI
+        state.harmony = .triadic
+        state.contrast.text = BentoColor(hex: "#C24A25") ?? .black
+        state.contrast.background = BentoColor(hex: "#F7F5EF") ?? .white
         let view = ColorPaneView(
-            model: previewColorModel(),
+            model: model,
+            state: state,
             onBack: {},
             onPick: {},
             onCopy: { _ in },
             onChooseColor: { _ in },
-            onClearRecents: {}
+            onExport: { _ in }
         )
         .environment(\.colorScheme, scheme)
 
-        renderView(
-            view,
-            size: NSSize(width: PanelMetrics.width, height: PanelMetrics.colorHeight),
-            appearance: appearance,
-            to: directoryURL.appendingPathComponent(
-                scheme == .dark ? "color-dark.png" : "color-light.png"
+        let content: AnyView
+        if style == .native {
+            content = AnyView(
+                ZStack {
+                    PreviewBackdrop(scheme: scheme)
+                    PreviewMaterial()
+                    view
+                }
+                .frame(width: size.width, height: size.height)
+                .environment(\.colorScheme, scheme)
             )
+        } else {
+            content = AnyView(view)
+        }
+        renderView(
+            content,
+            size: size,
+            appearance: appearance,
+            to: directoryURL.appendingPathComponent(filename)
         )
     }
 
-    Theme.style = .native
-    let nativeView = ZStack {
-        PreviewBackdrop(scheme: .light)
-        PreviewMaterial()
-        ColorPaneView(
-            model: previewColorModel(),
-            onBack: {},
-            onPick: {},
-            onCopy: { _ in },
-            onChooseColor: { _ in },
-            onClearRecents: {}
-        )
+    for tab in ColorPaneTab.allCases {
+        let name = tab == .pick ? "color-light" : "color-\(tab.rawValue)"
+        let darkName = tab == .pick ? "color-dark" : "color-\(tab.rawValue)-dark"
+        renderColor(model, tab: tab, scheme: .light, style: .bento, filename: "\(name).png")
+        renderColor(model, tab: tab, scheme: .dark, style: .bento, filename: "\(darkName).png")
     }
-    .frame(width: PanelMetrics.width, height: PanelMetrics.colorHeight)
-    .environment(\.colorScheme, .light)
+    renderColor(model, tab: .pick, scheme: .light, style: .native, filename: "color-native.png")
+    renderColor(model, tab: .palette, scheme: .light, style: .native, filename: "color-palette-native.png")
+    renderColor(model, tab: .contrast, scheme: .dark, style: .native, filename: "color-contrast-native.png")
 
-    renderView(
-        nativeView,
-        size: NSSize(width: PanelMetrics.width, height: PanelMetrics.colorHeight),
-        appearance: NSAppearance(named: .aqua),
-        to: directoryURL.appendingPathComponent("color-native.png")
-    )
-
-    Theme.style = .bento
-    let emptySuite = "Bento.PreviewEmpty"
-    let emptyDefaults = UserDefaults(suiteName: emptySuite) ?? .standard
-    emptyDefaults.removePersistentDomain(forName: emptySuite)
-    let empty = ColorModel(defaults: emptyDefaults)
-    let emptyView = ColorPaneView(
-        model: empty,
-        onBack: {},
-        onPick: {},
-        onCopy: { _ in },
-        onChooseColor: { _ in },
-        onClearRecents: {}
-    )
-    .environment(\.colorScheme, .light)
-
-    renderView(
-        emptyView,
-        size: NSSize(width: PanelMetrics.width, height: PanelMetrics.colorHeight),
-        appearance: NSAppearance(named: .aqua),
-        to: directoryURL.appendingPathComponent("color-empty.png")
-    )
+    let empty = ColorModel(defaults: previewColorDefaults())
+    renderColor(empty, tab: .pick, scheme: .light, style: .bento, filename: "color-empty.png")
+    renderColor(empty, tab: .palette, scheme: .light, style: .bento, filename: "color-palette-empty.png")
 }
 
 @MainActor
 private func previewColorModel() -> ColorModel {
-    let defaults = UserDefaults(suiteName: "Bento.PreviewDefaults") ?? .standard
-    let model = ColorModel(defaults: defaults)
-    model.clearHistory()
-    for hex in ["#7C766B", "#4F6F4A", "#3E6F8E", "#E8C67A", "#1D1B18", "#C24A25"] {
-        if let color = BentoColor(hex: hex) {
-            model.select(color)
-        }
+    let model = ColorModel(defaults: previewColorDefaults())
+    for hex in ["#7C766B", "#E8C67A", "#1D1B18", "#F7F5EF", "#DFC3A5", "#8B5370"] {
+        if let color = BentoColor(hex: hex) { model.select(color) }
+    }
+    for (hex, name) in [("#3E6F8E", "Harbor"), ("#4F6F4A", "Matcha"), ("#C24A25", "Persimmon")] {
+        guard let color = BentoColor(hex: hex) else { continue }
+        model.select(color)
+        model.pin(color)
+        if let entry = model.pinned.first { model.rename(id: entry.id, to: name) }
     }
     return model
+}
+
+private func previewColorDefaults() -> UserDefaults {
+    // Separate from the app and reset for reproducible renderings.
+    let suite = "Bento.PreviewColor"
+    let defaults = UserDefaults(suiteName: suite)!
+    defaults.removePersistentDomain(forName: suite)
+    return defaults
 }
 
 @MainActor

@@ -4,7 +4,10 @@ import Foundation
 ///
 /// Keeping the components at display precision makes hex formatting,
 /// persistence and history de-duplication deterministic.
-public struct BentoColor: Equatable, Hashable, Sendable {
+public struct BentoColor: Hashable, Codable, Sendable {
+    public static let black = BentoColor(red: 0, green: 0, blue: 0)
+    public static let white = BentoColor(red: 255, green: 255, blue: 255)
+
     public let red: UInt8
     public let green: UInt8
     public let blue: UInt8
@@ -21,6 +24,28 @@ public struct BentoColor: Equatable, Hashable, Sendable {
             green: Self.byte(green),
             blue: Self.byte(blue)
         )
+    }
+
+    /// Hue is measured in degrees; saturation and lightness are in 0...1.
+    public init(hue: Double, saturation: Double, lightness: Double) {
+        let wrappedHue = hue.isFinite ? hue.truncatingRemainder(dividingBy: 360) : 0
+        let sector = (wrappedHue < 0 ? wrappedHue + 360 : wrappedHue) / 60
+        let saturation = Self.unit(saturation)
+        let lightness = Self.unit(lightness)
+        let chroma = (1 - abs(2 * lightness - 1)) * saturation
+        let secondary = chroma * (1 - abs(sector.truncatingRemainder(dividingBy: 2) - 1))
+        let offset = lightness - chroma / 2
+
+        let rgb: (Double, Double, Double)
+        switch sector {
+        case 0..<1: rgb = (chroma, secondary, 0)
+        case 1..<2: rgb = (secondary, chroma, 0)
+        case 2..<3: rgb = (0, chroma, secondary)
+        case 3..<4: rgb = (0, secondary, chroma)
+        case 4..<5: rgb = (secondary, 0, chroma)
+        default: rgb = (chroma, 0, secondary)
+        }
+        self.init(srgbRed: rgb.0 + offset, green: rgb.1 + offset, blue: rgb.2 + offset)
     }
 
     /// Accepts `#RGB`, `RRGGBB`, surrounding whitespace and either case.
@@ -60,11 +85,13 @@ public struct BentoColor: Equatable, Hashable, Sendable {
         return "hsl(\(hue), \(saturation)%, \(lightness)%)"
     }
 
+    public var srgb: (red: Double, green: Double, blue: Double) {
+        (Double(red) / 255, Double(green) / 255, Double(blue) / 255)
+    }
+
     /// Hue in degrees (0..<360), saturation and lightness as 0...1.
     public var hsl: (hue: Double, saturation: Double, lightness: Double) {
-        let r = Double(red) / 255
-        let g = Double(green) / 255
-        let b = Double(blue) / 255
+        let (r, g, b) = srgb
 
         let maximum = max(r, g, b)
         let minimum = min(r, g, b)
@@ -93,23 +120,31 @@ public struct BentoColor: Equatable, Hashable, Sendable {
 
     /// True when dark text has more contrast against this color than white text.
     public var prefersDarkForeground: Bool {
-        let luminance = relativeLuminance
-        let whiteContrast = 1.05 / (luminance + 0.05)
-        let blackContrast = (luminance + 0.05) / 0.05
-        return blackContrast > whiteContrast
+        contrastRatio(with: .black) > contrastRatio(with: .white)
     }
 
-    private var relativeLuminance: Double {
-        let channels = [red, green, blue].map { component -> Double in
-            let value = Double(component) / 255
+    /// WCAG 2.2 relative luminance of an opaque sRGB color.
+    public var relativeLuminance: Double {
+        let (r, g, b) = srgb
+        func linear(_ value: Double) -> Double {
             return value <= 0.04045
                 ? value / 12.92
                 : pow((value + 0.055) / 1.055, 2.4)
         }
-        return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
+        return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
+    }
+
+    public func contrastRatio(with other: BentoColor) -> Double {
+        let first = relativeLuminance
+        let second = other.relativeLuminance
+        return (max(first, second) + 0.05) / (min(first, second) + 0.05)
     }
 
     private static func byte(_ value: Double) -> UInt8 {
-        UInt8((min(max(value, 0), 1) * 255).rounded())
+        UInt8((unit(value) * 255).rounded())
+    }
+
+    private static func unit(_ value: Double) -> Double {
+        value.isNaN ? 0 : min(max(value, 0), 1)
     }
 }

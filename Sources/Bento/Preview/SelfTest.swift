@@ -835,58 +835,66 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
             return
         }
 
-        controller.debugShowColorPane()
-        RunLoop.main.run(until: Date().addingTimeInterval(0.4))
-
-        if !controller.debugIsColorPane {
-            failures.append("color pane did not open")
-        }
-        if !controller.debugIsPopoverShown {
-            failures.append("color pane did not appear in the popover")
-        }
-        if abs(controller.debugPopoverSize.height - PanelMetrics.colorHeight) > 1 {
-            failures.append("unexpected color pane size: \(controller.debugPopoverSize)")
-        }
-        checkPopoverGeometry(
-            controller,
-            contentOrigin: startContent.origin,
-            topEdge: startWindow.maxY,
-            context: "color pane"
-        )
-
         guard let swatch = BentoColor(hex: "#C24A25") else {
             failures.append("color test fixture is invalid")
             return
         }
 
-        model.color.select(swatch)
-        if model.color.current != swatch {
-            failures.append("color pane did not select the sample")
-        }
-        if model.color.recents.first != swatch {
-            failures.append("color history did not receive the sample")
-        }
-
-        let reloaded = ColorModel(defaults: defaults)
-        if reloaded.recents.first != swatch {
-            failures.append("color history did not persist")
-        }
-
         let pasteboard = NSPasteboard(name: NSPasteboard.Name("Bento.SelfTest.Pasteboard"))
-        pasteboard.clearContents()
-        controller.copyToPasteboard(swatch.hex, pasteboard: pasteboard)
-        if pasteboard.string(forType: .string) != swatch.hex {
-            failures.append("color hex was not copied to the pasteboard")
+        defer { pasteboard.clearContents() }
+        controller.chooseColor(swatch, pasteboard: pasteboard)
+        if model.color.current != swatch || model.color.recents.first?.color != swatch {
+            failures.append("choosing a color did not update the selection and history")
         }
-        pasteboard.clearContents()
+        if pasteboard.string(forType: .string) != "#C24A25" {
+            failures.append("choosing a color did not copy its HEX")
+        }
 
-        let nsColor = NSColor(
-            srgbRed: CGFloat(swatch.red) / 255.0,
-            green: CGFloat(swatch.green) / 255.0,
-            blue: CGFloat(swatch.blue) / 255.0,
-            alpha: 1
-        )
-        if BentoColor(nsColor: nsColor) != swatch {
+        let copyExamples: [(ColorCopyFormat, String)] = [
+            (.hex, "#C24A25"),
+            (.rgb, "rgb(194, 74, 37)"),
+            (.hsl, "hsl(14, 68%, 45%)"),
+            (.swiftUI, "Color(.sRGB, red: 0.7608, green: 0.2902, blue: 0.1451, opacity: 1)"),
+            (.nsColor, "NSColor(srgbRed: 0.7608, green: 0.2902, blue: 0.1451, alpha: 1)")
+        ]
+        for (format, expected) in copyExamples {
+            controller.copyCurrentColor(as: format, pasteboard: pasteboard)
+            if pasteboard.string(forType: .string) != expected {
+                failures.append("\(format.rawValue) did not reach the pasteboard")
+            }
+        }
+
+        guard let recent = model.color.recents.first else { return }
+        model.color.pin(swatch)
+        model.color.rename(id: recent.id, to: "Persimmon")
+        let reloaded = ColorModel(defaults: defaults)
+        if reloaded.current != swatch || reloaded.pinned.first?.id != recent.id
+            || reloaded.pinned.first?.name != "Persimmon" || !reloaded.recents.isEmpty {
+            failures.append("the current color and named pin did not persist")
+        }
+
+        for tab in ColorPaneTab.allCases {
+            controller.showColorPane(tab: tab)
+            RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+            if !controller.debugIsPopoverShown || controller.debugColorTab != tab {
+                failures.append("the \(tab.rawValue) color tab did not open")
+            }
+            let size = controller.debugPopoverSize
+            let contentSize = controller.debugPopoverContentFrame?.size ?? .zero
+            if abs(size.width - 344) > 1 || abs(size.height - 392) > 1
+                || abs(contentSize.width - 344) > 1 || abs(contentSize.height - 392) > 1 {
+                failures.append("unexpected \(tab.rawValue) size: \(size), content \(contentSize)")
+            }
+            checkPopoverGeometry(
+                controller,
+                contentOrigin: startContent.origin,
+                topEdge: startWindow.maxY,
+                context: "\(tab.rawValue) color tab"
+            )
+        }
+        checkPaletteExport(swatch, controller: controller)
+
+        if BentoColor(nsColor: swatch.nsColor) != swatch {
             failures.append("NSColor conversion changed the sampled color")
         }
 
@@ -922,6 +930,90 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
             topEdge: startWindow.maxY,
             context: "panel after color"
         )
+    }
+
+    private func checkPaletteExport(_ swatch: BentoColor, controller: StatusItemController) {
+        let files = FileManager.default
+        let directory = files.temporaryDirectory.appendingPathComponent("Bento-SelfTest-\(UUID())", isDirectory: true)
+        do {
+            try files.createDirectory(at: directory, withIntermediateDirectories: false)
+            defer { try? files.removeItem(at: directory) }
+            controller.showColorPane(tab: .palette)
+
+            let css = directory.appendingPathComponent(PaletteFileFormat.css.filename)
+            controller.exportPalette(as: .css, initialDirectory: directory)
+            guard let panel = waitForSavePanel(controller) else { return }
+            panel.cancel(nil)
+            checkReturnToPalette(controller, after: "cancel")
+            if files.fileExists(atPath: css.path) {
+                failures.append("canceling the save dialog wrote a file")
+            }
+
+            // The system's Save button lives outside Bento's process. Give the controller
+            // the selected URL without depending on system-wide input permissions in CI.
+            for format in PaletteFileFormat.allCases {
+                controller.exportPalette(as: format) { panel, complete in
+                    if controller.debugIsPopoverShown || panel.nameFieldStringValue != format.filename {
+                        self.failures.append("the \(format.rawValue) dialog was not ready to save")
+                    }
+                    complete(directory.appendingPathComponent(format.filename))
+                }
+                checkReturnToPalette(controller, after: "\(format.rawValue) save")
+            }
+
+            let cssText = try String(contentsOf: css, encoding: .utf8)
+            if !cssText.contains("--color-persimmon: #C24A25;") {
+                failures.append("the saved CSS is missing the named swatch")
+            }
+
+            let ase = directory.appendingPathComponent(PaletteFileFormat.ase.filename)
+            let file = try Data(contentsOf: ase)
+            if file.count <= 12 || !file.starts(with: "ASEF".utf8) {
+                failures.append("the exported palette is not an ASE file")
+            }
+
+            let png = directory.appendingPathComponent(PaletteFileFormat.png.filename)
+            guard let image = NSBitmapImageRep(data: try Data(contentsOf: png)),
+                  image.pixelsWide == 1416, image.pixelsHigh == 368,
+                  image.bitsPerSample == 8, image.samplesPerPixel == 3,
+                  image.cgImage?.colorSpace == CGColorSpace(name: CGColorSpace.sRGB) else {
+                failures.append("the PNG swatch sheet did not render at 2× in sRGB")
+                return
+            }
+            // Read the encoded components directly, without AppKit's calibrated RGB conversion.
+            var pixel = [0, 0, 0]
+            image.getPixel(&pixel, atX: 148, y: 190)
+            if pixel != [Int(swatch.red), Int(swatch.green), Int(swatch.blue)] {
+                failures.append("the PNG swatch sheet did not preserve the pinned sRGB color")
+            }
+        } catch {
+            failures.append("temporary palette export failed: \(error.localizedDescription)")
+        }
+    }
+
+    private func waitForSavePanel(_ controller: StatusItemController) -> NSSavePanel? {
+        let deadline = Date().addingTimeInterval(3)
+        while Date() < deadline {
+            if let panel = controller.debugPaletteSavePanel, panel.isVisible {
+                if controller.debugIsPopoverShown {
+                    failures.append("the transient popover stayed open during the save dialog")
+                }
+                return panel
+            }
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        }
+        failures.append("the palette save dialog did not open")
+        return nil
+    }
+
+    private func checkReturnToPalette(_ controller: StatusItemController, after action: String) {
+        let deadline = Date().addingTimeInterval(3)
+        while Date() < deadline {
+            if controller.debugPaletteSavePanel == nil, controller.debugIsPopoverShown,
+               controller.debugColorTab == .palette { return }
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        }
+        failures.append("the palette did not reopen after \(action)")
     }
 
     private func checkPopoverGeometry(

@@ -13,11 +13,12 @@ extension BentoColor {
     }
 
     var swiftUIColor: Color {
-        Color(
-            .sRGB,
-            red: Double(red) / 255,
-            green: Double(green) / 255,
-            blue: Double(blue) / 255
-        )
+        let rgb = srgb
+        return Color(.sRGB, red: rgb.red, green: rgb.green, blue: rgb.blue)
+    }
+
+    var nsColor: NSColor {
+        let rgb = srgb
+        return NSColor(srgbRed: rgb.red, green: rgb.green, blue: rgb.blue, alpha: 1)
     }
 }

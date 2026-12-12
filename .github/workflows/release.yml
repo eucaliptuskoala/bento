@@ -76,36 +76,27 @@ jobs:
 
           Requires macOS 14 Sonoma or newer. The build is universal (Apple Silicon and Intel).
 
-          ## What's new in 0.8.0
+          ## What's new in 0.9.0
 
-          - **USB eject**: every connected USB storage volume now has an eject button,
-            and **eject all** unmounts every external USB disk safely. Bento uses
-            DiskArbitration without force, so a disk that is still in use is reported
-            instead of being ripped out. The system disk, your home volume and the
-            volume Bento runs from are never offered.
-          - **USB notifications**: connecting and disconnecting devices now posts one
-            grouped notification per polling cycle. Startup and wake bursts are
-            suppressed, and Bento's own eject does not produce a false disconnect.
-          - **Notification fallback**: if macOS notifications are denied or unavailable,
-            messages appear as a banner inside the open panel or as a small toast below
-            the menu bar. **Settings → system** shows the denial hint with a direct link
-            to Notification settings.
-          - **Break lengths**: configure the short break (1–60 min), the long break
-            (1–120 min) and how many focus cycles come before a long break (2–8).
-            Long breaks are never shorter than short breaks.
-          - **Auto-start focus**: an optional toggle starts the next focus session
-            automatically when a break ends. Breaks still start on their own.
-          - **Extend +5**: add five minutes to a running or paused focus or break.
-          - **Awake until**: keep the Mac awake until a chosen time. A time that already
-            passed means tomorrow, shown as \`until tomorrow 18:00\`.
-          - Settings keep the 392 px three-tab layout from 0.7.1; the new break controls
-            live under **focus timer**.
+          COLOR now has three tabs: **pick**, **palette** and **contrast**.
+
+          - **Copy for SwiftUI and AppKit**: copy \`Color(.sRGB, …)\` and
+            \`NSColor(srgbRed: …)\` snippets alongside HEX, CSS RGB and HSL. The loupe,
+            the \`⌃⌥C\` shortcut and swatch selection still copy HEX.
+          - **Keep a named color library**: pin up to 16 colors, give them names, and keep
+            up to 24 recent colors across launches. Bento brings over your existing recents.
+          - **Export your palette**: save CSS variables, an Adobe Swatch Exchange (ASE)
+            color group or a 2× PNG swatch sheet with color labels.
+          - **Explore harmonies**: choose complementary, analogous or triadic colors on
+            **pick**. Click any result to select and copy it.
+          - **Check text contrast**: compare text and background colors, swap them and see
+            the contrast ratio and WCAG 2.2 AA/AAA results for normal and large text.
 
           ## Updates
 
           Bento 0.6.0 introduced automatic updates. If you are on 0.5.0 or older, install
           this release manually once; later versions arrive through **Check for Updates…**
-          in the right-click menu or **Settings → Updates**.
+          in the right-click menu or **Settings → system → Updates**.
 
           ## Checksums
 

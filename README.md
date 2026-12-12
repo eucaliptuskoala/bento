@@ -21,8 +21,8 @@ Bento merges four small utilities into a single compact panel:
   time, or for the duration of a focus session.
 - **Devices** — live IOKit USB enumeration with hubs, speeds, serial numbers and port
   details, plus safe eject for USB storage and connect/disconnect notifications.
-- **Color** — a screen color picker with the system loupe, HEX/RGB/HSL output and the last
-  eight colors kept between launches.
+- **Color** — a screen color picker with five copy formats, a named palette library,
+  swatch export, color harmonies and a WCAG text-contrast checker.
 
 The panel starts at 344×392 when no USB devices are connected, grows with the device list
 up to 344×518, adds 58 points for an in-panel notice and then scrolls. The default visual
@@ -47,15 +47,17 @@ macOS style has a glass opacity slider for a clearer or more solid surface.
 <p align="center"><sub>Settings — focus timer and the macOS glass style</sub></p>
 
 <p align="center">
-  <img src="docs/color-light.png" width="300" alt="Color picker">
-  <img src="docs/panel-dark.png" width="300" alt="Bento panel in dark mode">
+  <img src="docs/color-light.png" width="218" alt="Color pick tab with copy formats and triadic harmony">
+  <img src="docs/color-palette.png" width="218" alt="Color palette tab with named pins and recent swatches">
+  <img src="docs/color-contrast.png" width="218" alt="Color contrast tab with text samples and WCAG results">
 </p>
-<p align="center"><sub>Color picker and the dark panel</sub></p>
+<p align="center"><sub>COLOR: pick, palette and contrast</sub></p>
 
 <p align="center">
-  <img src="docs/panel-notice.png" width="320" alt="Bento panel with a fallback USB notice">
+  <img src="docs/panel-dark.png" width="300" alt="Bento panel in dark mode">
+  <img src="docs/panel-notice.png" width="300" alt="Bento panel with a fallback USB notice">
 </p>
-<p align="center"><sub>A fallback notice inside the panel when macOS notifications are off</sub></p>
+<p align="center"><sub>The dark panel and a fallback notice when macOS notifications are off</sub></p>
 
 ## Requirements
 
@@ -78,8 +80,8 @@ needs the Gatekeeper step described below.
 
 Starting with 0.6.0, Bento checks for updates once a day and offers
 **Check for Updates…** in the right-click menu. Updates are signed with an EdDSA key and
-installed by [Sparkle](https://sparkle-project.org). If you are still on 0.5.0, install
-0.6.0 manually once; every later version can update itself. The Updates section in
+installed by [Sparkle](https://sparkle-project.org). If you are on 0.5.0 or earlier,
+install the latest release manually once. The Updates section in
 **Settings → system** lets you turn automatic checks on or off, run a check immediately and
 see the last check time. Starting with 0.7.0, Bento can also launch at login.
 
@@ -103,7 +105,8 @@ The `BentoTests` target covers the pure business logic in `BentoCore`: timer pha
 long/short breaks, extend, awake deadlines and assertions, awake until, settings
 persistence and clamping, panel height calculations including notices, USB summaries,
 volume matching and protected volumes, connect/disconnect diffing, the tick-strip scale,
-color parsing/formatting and the persisted color history. The suite also checks that
+color parsing and copy formats, color-library migration and persistence, harmonies,
+WCAG thresholds and CSS/ASE export. The suite also checks that
 `Resources/Info.plist` has the Sparkle feed URL and a valid EdDSA public key. These tests
 are headless and do not touch IOKit, `UserDefaults.standard` or the GUI.
 
@@ -160,14 +163,30 @@ uploads the app and rendered previews on every push and pull request.
 - **Show panel on launch** is off by default, so Bento starts quietly in the menu bar.
 - **Check for updates automatically** persists your choice; **check now** runs a check
   immediately and the section shows the current version and the last check time.
-- Click the eyedropper in the footer (or right-click the menu bar icon → Pick Color…) to
-  open the COLOR pane. Use the system loupe to sample any pixel; the color is copied as
-  `#RRGGBB` and added to the eight recent slots. Click a recent color to reuse and copy it,
-  click the RGB or HSL row to copy that format, or type a HEX value and press Return.
-- `⌃⌥C` samples a color from anywhere without opening the panel. The HEX value is copied
-  automatically and a small non-activating toast confirms it below the menu bar.
 - The panel closes when you switch Spaces and stays attached to the menu bar icon when the
   icon changes between the bento mark and the timer capsule.
+
+### Color
+
+Click the eyedropper in the panel footer to open the 344 × 392 pt COLOR pane.
+
+- **pick**: sample a pixel with the loupe or enter a HEX value and press Return. Click a
+  chip to copy HEX, CSS `rgb()` or `hsl()`, a SwiftUI `Color(.sRGB, …)` snippet or an AppKit
+  `NSColor(srgbRed: …)` snippet. Choose a complementary, analogous or triadic harmony, then
+  click a swatch to select and copy it.
+- **palette**: keep up to 16 pins and 24 recent colors across launches. Select a pin to
+  rename or unpin it; names are optional and can be up to 40 characters. Unpinning puts the
+  color at the front of the recents. **clear** clears only recents. **export…** saves CSS
+  variables, Adobe Swatch Exchange (`.ase`) or a 2× PNG swatch sheet. Bento exports your pins
+  when you have any, otherwise the recents, or the current color if both lists are empty.
+- **contrast**: choose a text and a background color from the current color, pins, recents,
+  black or white. Swap them to preview the reverse. The checker shows their sRGB contrast
+  ratio and [WCAG 2.2](https://www.w3.org/TR/WCAG22/#contrast-minimum) AA and AAA results for
+  normal and large text.
+
+Bento copies HEX when you sample a pixel or select a swatch. Right-click the menu bar icon
+and choose **Pick Color…**, or press `⌃⌥C`, to sample without opening the pane. A small toast
+confirms the copy below the menu bar.
 
 ## Preview without launching
 
@@ -176,8 +195,8 @@ swift build
 .build/debug/Bento --render-panel build/preview
 ```
 
-Writes 2× PNGs for the light, dark, empty and notice panel states, the three settings tabs,
-the color pane, the menu bar pill and icon. The app icon can be regenerated with
+Writes 2× PNGs for the light, dark, empty and notice panel states, the three settings and
+three color tabs, the menu bar pill and icon. The app icon can be regenerated with
 `bash scripts/make-icon.sh`.
 
 ## Self-test and diagnostics
@@ -197,10 +216,11 @@ The self-test is the GUI-level complement to the unit tests. It covers the 1–1
 clamp, break lengths and long-break selection, extend, awake until, settings persistence
 (including appearance, glass opacity, show-panel and break settings), live appearance
 switching, USB volume matching and ejection, the notice banner and toast fallbacks, the
-settings and color panes, popover geometry across pane changes, adaptive panel height, the
-actual popover window resize, the color toast and the global hotkey registrations. Launch
-at login and update checks use fakes in the self-test so it never touches your real Login
-Items or Sparkle state.
+settings pane, all three color tabs, popover geometry across pane changes and adaptive panel
+height. It also checks the five clipboard formats, persistence of a named pin, the native
+export dialog's Cancel path, writing all three export formats to chosen destinations, the
+color toast and global hotkey registrations. Launch at login and update checks use fakes in
+the self-test so it never touches your real Login Items or Sparkle state.
 
 Check the assertion externally with `pmset -g assertions | grep -i bento`.
 
@@ -214,10 +234,10 @@ bash scripts/package.sh
 ```
 
 This builds a universal release bundle and writes both
-`build/dist/Bento-0.8.0.zip` and `build/dist/Bento-0.8.0.dmg`. The DMG contains Bento
+`build/dist/Bento-0.9.0.zip` and `build/dist/Bento-0.9.0.dmg`. The DMG contains Bento
 and an Applications shortcut for drag-to-install.
 
-Pushing a tag like `v0.8.0` runs the release workflow: it checks that the tag matches
+Pushing a tag like `v0.9.0` runs the release workflow: it checks that the tag matches
 `Info.plist`, runs the unit tests and GUI self-test, rebuilds both artifacts, generates
 a signed `appcast.xml`, writes `SHA256SUMS.txt` and publishes a GitHub Release. The
 workflow uses ad-hoc signing; see the Gatekeeper note below.
@@ -249,8 +269,8 @@ open /Applications/Bento.app
 - Focus (1–120 min, presets, scrub, pause/reset/skip, extend, short and long breaks,
   auto-start focus), sleep assertion, hotkey, chime, auto-show and the menu bar capsule —
   working.
-- Color picker with the system loupe, HEX/RGB/HSL output, eight persisted recent colors,
-  `⌃⌥C` from anywhere, automatic HEX copy and the confirmation toast — working.
+- Color picker with five copy formats, pins and recents, palette export, harmonies, WCAG
+  text contrast, `⌃⌥C` from anywhere and automatic HEX copy — working.
 - Settings pane inside the popover (system, appearance and focus timer tabs; macOS/Bento
   appearance, system/light/dark theme, glass opacity, preset slots, break lengths,
   long-break cadence, auto-start focus, completion sound, launch at login, show panel on
@@ -266,7 +286,6 @@ open /Applications/Bento.app
 - Automatic updates through Sparkle 2 with an EdDSA-signed appcast — working.
 - Launch at login through `SMAppService` with the approval flow — implemented; needs a real
   logout/login to verify on each Mac.
-- USB history and closed-lid sleep are not in v0.8.0.
 
 ## License
 

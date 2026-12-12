@@ -126,6 +126,37 @@ struct Badge: View {
     }
 }
 
+struct PaneTabButton: View {
+    let title: String
+    let accessibilityLabel: String
+    let isSelected: Bool
+    let action: () -> Void
+
+    @StateObject private var hover = HoverState()
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 5) {
+                Text(title)
+                    .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
+                    .foregroundStyle(
+                        isSelected
+                            ? Palette.persimmon
+                            : (hover.isHovering ? Palette.ink : Palette.secondary)
+                    )
+                Rectangle()
+                    .fill(isSelected ? Palette.persimmon : Color.clear)
+                    .frame(height: 2)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hover.isHovering = $0 }
+        .accessibilityLabel(accessibilityLabel)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
 struct IconTile: View {
     let symbol: String
 

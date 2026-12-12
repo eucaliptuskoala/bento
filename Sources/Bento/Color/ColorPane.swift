@@ -1,57 +1,68 @@
 import BentoCore
 import SwiftUI
 
+enum ColorPaneTab: String, CaseIterable {
+    case pick, palette, contrast
+}
+
+@MainActor
+final class ColorPaneState: ObservableObject {
+    @Published var tab: ColorPaneTab = .pick
+    @Published var format: ColorCopyFormat = .hex
+    @Published var harmony: ColorHarmony = .complementary
+    @Published var contrast = ContrastColors()
+
+    struct ContrastColors {
+        var text: BentoColor = .black
+        var background: BentoColor = .white
+
+        var ratio: Double { text.contrastRatio(with: background) }
+
+        mutating func swap() {
+            (text, background) = (background, text)
+        }
+    }
+}
+
 struct ColorPaneView: View {
     let model: ColorModel
+    @ObservedObject var state: ColorPaneState
     let onBack: () -> Void
     let onPick: () -> Void
-    let onCopy: (String) -> Void
+    let onCopy: (ColorCopyFormat) -> Void
     let onChooseColor: (BentoColor) -> Void
-    let onClearRecents: () -> Void
+    let onExport: (PaletteFileFormat) -> Void
 
     @StateObject private var feedback = TimedFlag()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
-
-            Spacer().frame(height: 14)
-            Hairline()
-            Spacer().frame(height: 14)
-
-            ColorSwatchView(color: model.current)
             Spacer().frame(height: 10)
-
-            PickButton(action: onPick)
-            Text("Picked colors are copied as HEX.")
-                .font(Typo.caption)
-                .foregroundStyle(Palette.secondary.opacity(0.8))
-                .padding(.top, 7)
-
+            HStack(spacing: 18) {
+                ForEach(ColorPaneTab.allCases, id: \.self) { tab in
+                    PaneTabButton(
+                        title: tab.rawValue,
+                        accessibilityLabel: "\(tab.rawValue.capitalized) color tab",
+                        isSelected: tab == state.tab
+                    ) {
+                        state.tab = tab
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            Hairline()
             Spacer().frame(height: 12)
-            HexField(currentHex: model.current?.hex ?? "") { raw in
-                guard let color = BentoColor(hex: raw) else { return false }
-                onChooseColor(color)
-                feedback.flash()
-                return true
-            }
 
-            Spacer().frame(height: 6)
-            CopyRow(label: "RGB", value: model.current?.rgbText ?? "—") {
-                copy(model.current?.rgbText)
+            switch state.tab {
+            case .pick:
+                pickPage
+            case .palette:
+                ColorPalettePage(model: model, onChooseColor: choose, onExport: onExport)
+            case .contrast:
+                ColorContrastPage(model: model, colors: $state.contrast)
             }
-            CopyRow(label: "HSL", value: model.current?.hslText ?? "—") {
-                copy(model.current?.hslText)
-            }
-
-            Spacer().frame(height: 14)
-            recentsHeader
-            Spacer().frame(height: 8)
-            recents
-            Spacer(minLength: 10)
-            Text("The last \(ColorModel.maxRecents) colors are kept between launches.")
-                .font(Typo.caption)
-                .foregroundStyle(Palette.secondary.opacity(0.7))
+            Spacer(minLength: 0)
         }
         .padding(16)
         .frame(
@@ -69,55 +80,151 @@ struct ColorPaneView: View {
                 Text("copied")
                     .font(Typo.caption)
                     .foregroundStyle(Palette.matcha)
-                    .transition(.opacity)
             }
             Spacer(minLength: 0)
             ActionText(title: "back", color: Palette.secondary) {
                 onBack()
             }
         }
-        .animation(.easeOut(duration: 0.12), value: feedback.isOn)
     }
 
-    private var recentsHeader: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text("RECENT")
-                .font(Typo.section)
-                .tracking(Typo.sectionTracking)
-                .foregroundStyle(Palette.secondary)
-            Spacer(minLength: 0)
-            if !model.recents.isEmpty {
-                ActionText(title: "clear", color: Palette.secondary) {
-                    onClearRecents()
+    private var pickPage: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ColorSwatchView(color: model.current)
+            PickButton(action: onPick)
+
+            HStack(spacing: 8) {
+                HexField(currentHex: model.current?.hex ?? "") { raw in
+                    guard let color = BentoColor(hex: raw) else { return false }
+                    choose(color)
+                    return true
                 }
+
+                let isPinned = model.current.map(model.isPinned) ?? false
+                let atLimit = model.pinned.count >= ColorModel.maxPinned && !isPinned
+                Button {
+                    guard let color = model.current else { return }
+                    if isPinned { model.unpin(color) } else { model.pin(color) }
+                } label: {
+                    Label(isPinned ? "unpin" : "pin", systemImage: isPinned ? "pin.slash" : "pin")
+                        .font(Typo.small)
+                        .foregroundStyle(atLimit || model.current == nil ? Palette.secondary : Palette.ink)
+                        .frame(width: 62, height: 26)
+                        .background(Palette.selection, in: RoundedRectangle(cornerRadius: 7))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(model.current == nil || atLimit)
+                .help(atLimit ? "Unpin a color to make room" : (isPinned ? "Unpin current color" : "Pin current color"))
             }
+
+            copyFormats
+            Hairline().padding(.vertical, 2)
+            harmonies
         }
     }
 
-    @ViewBuilder
-    private var recents: some View {
-        HStack(spacing: 6) {
-            if model.recents.isEmpty {
-                Text("Picked colors will appear here.")
-                    .font(Typo.caption)
-                    .foregroundStyle(Palette.secondary.opacity(0.8))
-            } else {
-                ForEach(model.recents, id: \.self) { color in
-                    RecentSwatch(color: color, isSelected: color == model.current) {
-                        onChooseColor(color)
+    private var copyFormats: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 2) {
+                ForEach(ColorCopyFormat.allCases, id: \.self) { format in
+                    Chip(title: format.rawValue, isSelected: state.format == format) {
+                        guard model.current != nil else { return }
+                        onCopy(format)
                         feedback.flash()
                     }
+                    .frame(maxWidth: .infinity)
+                    .disabled(model.current == nil)
+                    .help("Copy \(format.rawValue)")
+                    .accessibilityLabel("Copy \(format.rawValue)")
                 }
             }
-            Spacer(minLength: 0)
+
+            Text(model.current.map { state.format.text(for: $0) } ?? "Pick a color to copy its value.")
+                .font(.system(size: 10.5, design: .monospaced))
+                .foregroundStyle(Palette.ink)
+                .lineLimit(2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(height: 34)
+                .padding(.horizontal, 9)
+                .background(Palette.card, in: RoundedRectangle(cornerRadius: 7))
         }
-        .frame(height: 26)
     }
 
-    private func copy(_ text: String?) {
-        guard let text else { return }
-        onCopy(text)
+    private var harmonies: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                SectionHeader("HARMONY")
+                Menu {
+                    ForEach(ColorHarmony.allCases, id: \.self) { harmony in
+                        Button(harmony.rawValue.capitalized) { state.harmony = harmony }
+                    }
+                } label: {
+                    Text(state.harmony.rawValue)
+                        .font(Typo.small)
+                        .foregroundStyle(Palette.ink)
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                .accessibilityLabel("Color harmony")
+                .accessibilityValue(state.harmony.rawValue)
+            }
+
+            if let color = model.current {
+                HStack(spacing: 6) {
+                    ForEach(Array(state.harmony.swatches(from: color).enumerated()), id: \.offset) { index, swatch in
+                        Button {
+                            choose(swatch)
+                        } label: {
+                            VStack(spacing: 4) {
+                                ColorTile(color: swatch).frame(height: 25)
+                                Text(swatch.hex)
+                                    .font(Typo.monoSmall)
+                                    .foregroundStyle(Palette.ink)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(index == 0 ? "Base color \(swatch.hex)" : "Harmony color \(swatch.hex)")
+                        .help("Choose and copy \(swatch.hex)")
+                    }
+                }
+            } else {
+                Text("Pick a color to see its harmonies.")
+                    .font(Typo.caption)
+                    .foregroundStyle(Palette.secondary)
+                    .frame(height: 43)
+            }
+        }
+    }
+
+    private func choose(_ color: BentoColor) {
+        onChooseColor(color)
         feedback.flash()
+    }
+}
+
+struct ColorTile: View {
+    let color: BentoColor
+    var isSelected = false
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 6, style: .continuous)
+            .fill(color.swiftUIColor)
+            .overlay {
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .strokeBorder(
+                        isSelected ? Palette.persimmon : Palette.hairline,
+                        lineWidth: isSelected ? 2 : 0.5
+                    )
+                if isSelected {
+                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        .strokeBorder(color.prefersDarkForeground ? .black : .white, lineWidth: 1)
+                        .padding(2)
+                }
+            }
+            .accessibilityHidden(true)
     }
 }
 
@@ -133,18 +240,14 @@ private struct ColorSwatchView: View {
                 Text(color.hex)
                     .font(.system(size: 14, weight: .semibold).monospacedDigit())
                     .tracking(0.6)
-                    .foregroundStyle(
-                        color.prefersDarkForeground
-                            ? Color.black.opacity(0.72)
-                            : Color.white.opacity(0.92)
-                    )
+                    .foregroundStyle(color.prefersDarkForeground ? Color.black : Color.white)
             } else {
                 Text("no color yet")
                     .font(Typo.small)
                     .foregroundStyle(Palette.secondary)
             }
         }
-        .frame(height: 84)
+        .frame(height: 62)
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .stroke(Palette.hairline, lineWidth: 0.5)
@@ -185,8 +288,8 @@ private struct PickButton: View {
         }
         .buttonStyle(.plain)
         .onHover { hover.isHovering = $0 }
-        .help("Pick a color from anywhere on screen (⌃⌥C)")
-        .accessibilityLabel("Pick a color from the screen")
+        .help("Pick a color from the screen and copy its HEX (⌃⌥C)")
+        .accessibilityLabel("Pick a color from the screen and copy its HEX")
     }
 }
 
@@ -241,72 +344,6 @@ private struct HexField: View {
             invalid.flash()
             state.text = currentHex
         }
-    }
-}
-
-private struct CopyRow: View {
-    let label: String
-    let value: String
-    let action: () -> Void
-
-    @StateObject private var hover = HoverState()
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 8) {
-                Text(label)
-                    .font(Typo.caption)
-                    .foregroundStyle(Palette.secondary)
-                    .frame(width: 28, alignment: .leading)
-                Text(value)
-                    .font(Typo.monoSmall)
-                    .foregroundStyle(Palette.ink)
-                    .lineLimit(1)
-                Spacer(minLength: 0)
-                Image(systemName: "doc.on.doc")
-                    .font(.system(size: 9.5, weight: .medium))
-                    .foregroundStyle(Palette.secondary)
-            }
-            .padding(.horizontal, 10)
-            .frame(height: 24)
-            .background(
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(hover.isHovering ? Palette.selection : Color.clear)
-            )
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(value == "—")
-        .onHover { hover.isHovering = $0 }
-        .help("Copy \(label)")
-    }
-}
-
-private struct RecentSwatch: View {
-    let color: BentoColor
-    let isSelected: Bool
-    let action: () -> Void
-
-    @StateObject private var hover = HoverState()
-
-    var body: some View {
-        Button(action: action) {
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .fill(color.swiftUIColor)
-                .frame(width: 25, height: 25)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .stroke(
-                            isSelected ? Palette.persimmon : Palette.hairline,
-                            lineWidth: isSelected ? 1.5 : 0.5
-                        )
-                )
-                .scaleEffect(hover.isHovering ? 1.08 : 1)
-        }
-        .buttonStyle(.plain)
-        .onHover { hover.isHovering = $0 }
-        .help("Copy \(color.hex)")
-        .accessibilityLabel("Recent color \(color.hex)")
     }
 }
 

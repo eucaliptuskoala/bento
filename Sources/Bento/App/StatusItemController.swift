@@ -22,13 +22,14 @@ struct PaneHostView: View {
     let model: AppModel
     @ObservedObject var settings: SettingsStore
     @ObservedObject var paneState: PaneState
+    let colorState: ColorPaneState
     let onOpenSettings: () -> Void
     let onOpenColor: () -> Void
     let onBack: () -> Void
     let onPickColor: () -> Void
-    let onCopy: (String) -> Void
+    let onCopy: (ColorCopyFormat) -> Void
     let onChooseColor: (BentoColor) -> Void
-    let onClearRecents: () -> Void
+    let onExportPalette: (PaletteFileFormat) -> Void
 
     var body: some View {
         Group {
@@ -50,11 +51,12 @@ struct PaneHostView: View {
             case .color:
                 ColorPaneView(
                     model: model.color,
+                    state: colorState,
                     onBack: onBack,
                     onPick: onPickColor,
                     onCopy: onCopy,
                     onChooseColor: onChooseColor,
-                    onClearRecents: onClearRecents
+                    onExport: onExportPalette
                 )
             }
         }
@@ -67,9 +69,16 @@ struct PaneHostView: View {
 
 @MainActor
 final class StatusItemController: NSObject, NSPopoverDelegate {
+    typealias PaletteSavePresenter = @MainActor (NSSavePanel, @escaping (URL?) -> Void) -> Void
+
     private enum ColorPickSource {
         case pane
         case hotkey
+    }
+
+    private enum PaletteSave {
+        case closingPopover(NSSavePanel, @MainActor () -> Void)
+        case presenting(NSSavePanel)
     }
 
     private let model: AppModel
@@ -78,6 +87,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     private let stablePopover: Bool
     private let animatesPopover: Bool
     private let paneState = PaneState()
+    private let colorState = ColorPaneState()
     private let sampler = ScreenColorSampler()
     private let toast = ColorToastController()
     private let noticeToast = NoticeToastController()
@@ -86,6 +96,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     private var noticeTask: Task<Void, Never>?
     private var lastKey: String?
     private var isPickingColor = false
+    private var paletteSave: PaletteSave?
 
     init(
         model: AppModel,
@@ -137,6 +148,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             model: model,
             settings: model.settings,
             paneState: paneState,
+            colorState: colorState,
             onOpenSettings: { [weak self] in
                 self?.showSettings()
             },
@@ -149,16 +161,14 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             onPickColor: { [weak self] in
                 self?.pickColor(from: .pane)
             },
-            onCopy: { [weak self] text in
-                self?.copyToPasteboard(text)
+            onCopy: { [weak self] format in
+                self?.copyCurrentColor(as: format)
             },
             onChooseColor: { [weak self] color in
-                guard let self else { return }
-                self.model.color.select(color)
-                self.copyToPasteboard(color.hex)
+                self?.chooseColor(color)
             },
-            onClearRecents: { [weak self] in
-                self?.model.color.clearHistory()
+            onExportPalette: { [weak self] format in
+                self?.exportPalette(as: format)
             }
         )
         let hosting = NSHostingController(rootView: root)
@@ -195,6 +205,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         model.clearNotice()
         syncContentSize()
         refresh(force: false)
+        showPendingPaletteSavePanel()
     }
 
     private func startRefreshing() {
@@ -287,7 +298,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     }
 
     func show() {
-        guard let button = statusItem.button, !popover.isShown else { return }
+        guard paletteSave == nil, let button = statusItem.button, !popover.isShown else { return }
         model.refreshVolumes()
         noticeToast.hide()
         syncContentSize()
@@ -341,7 +352,8 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         syncContentSize()
     }
 
-    func showColorPane() {
+    func showColorPane(tab: ColorPaneTab = .pick) {
+        colorState.tab = tab
         paneState.pane = .color
         syncContentSize()
         if !popover.isShown {
@@ -349,11 +361,72 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         }
     }
 
+    /// Detach the save dialog from the transient popover. It can then take focus
+    /// without AppKit dismissing an attached sheet when the popover closes.
+    func exportPalette(
+        as format: PaletteFileFormat,
+        initialDirectory: URL? = nil,
+        present: @escaping PaletteSavePresenter = { panel, complete in
+            panel.begin { response in
+                complete(response == .OK ? panel.url : nil)
+            }
+        }
+    ) {
+        let entries = model.color.exportEntries
+        guard paletteSave == nil, !entries.isEmpty else { return }
+
+        let panel = NSSavePanel()
+        panel.title = "Export Bento Palette"
+        panel.nameFieldStringValue = format.filename
+        panel.allowedContentTypes = [format.contentType]
+        panel.canCreateDirectories = true
+        panel.showsTagField = false
+        if let initialDirectory { panel.directoryURL = initialDirectory }
+        paletteSave = .closingPopover(panel, { [weak self] in
+            guard let self else { return }
+            NSApp.activate()
+            present(panel) { [weak self] url in
+                guard let self else { return }
+                self.paletteSave = nil
+                self.showColorPane(tab: .palette)
+
+                guard let url else { return }
+                do {
+                    try format.write(entries, to: url)
+                    self.presentNotice(PanelNotice(
+                        title: "Palette exported",
+                        body: url.lastPathComponent,
+                        symbol: "checkmark.circle"
+                    ))
+                } catch {
+                    self.presentNotice(PanelNotice(
+                        title: "Could not export palette",
+                        body: error.localizedDescription,
+                        symbol: "exclamationmark.triangle"
+                    ))
+                }
+            }
+        })
+        if popover.isShown {
+            popover.close()
+        } else {
+            showPendingPaletteSavePanel()
+        }
+    }
+
+    private func showPendingPaletteSavePanel() {
+        guard case let .closingPopover(panel, present) = paletteSave else { return }
+        paletteSave = .presenting(panel)
+        // Wait for both the popover's closing animation and menu tracking to finish.
+        DispatchQueue.main.async { present() }
+    }
+
     func pickColorFromHotKey() {
         pickColor(from: .hotkey)
     }
 
     private func pickColor(from source: ColorPickSource) {
+        guard !isPickingColor, paletteSave == nil else { return }
         isPickingColor = true
         if popover.isShown {
             popover.close()
@@ -384,8 +457,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
                 return
             }
 
-            self.model.color.select(color)
-            self.copyToPasteboard(color.hex)
+            self.chooseColor(color)
 
             if case .hotkey = source {
                 self.toast.show(color: color, near: self.statusItem.button)
@@ -394,9 +466,16 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         }
     }
 
-    func copyToPasteboard(_ text: String, pasteboard: NSPasteboard = .general) {
+    func chooseColor(_ color: BentoColor, pasteboard: NSPasteboard = .general) {
+        model.color.select(color)
+        copyCurrentColor(as: .hex, pasteboard: pasteboard)
+    }
+
+    func copyCurrentColor(as format: ColorCopyFormat, pasteboard: NSPasteboard = .general) {
+        guard let color = model.color.current else { return }
+        colorState.format = format
         pasteboard.clearContents()
-        pasteboard.setString(text, forType: .string)
+        pasteboard.setString(format.text(for: color), forType: .string)
     }
 
     private func restoreFocus(to application: NSRunningApplication?) {
@@ -480,8 +559,13 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         popover.close()
     }
 
-    func debugShowColorPane() {
-        showColorPane()
+    var debugColorTab: ColorPaneTab? {
+        debugIsColorPane ? colorState.tab : nil
+    }
+
+    var debugPaletteSavePanel: NSSavePanel? {
+        guard case let .presenting(panel) = paletteSave else { return nil }
+        return panel
     }
 
     func debugShowToast(_ color: BentoColor) {
