@@ -61,6 +61,9 @@ jobs:
       - name: Run the GUI self-test
         run: build/Bento.app/Contents/MacOS/Bento --self-test
 
+      - name: Run the GUI self-test in Russian
+        run: build/Bento.app/Contents/MacOS/Bento -AppleLanguages '(ru)' --self-test
+
       - name: Write release notes
         run: |
           set -euo pipefail
@@ -76,21 +79,36 @@ jobs:
 
           Requires macOS 14 Sonoma or newer. The build is universal (Apple Silicon and Intel).
 
-          ## What's new in 0.9.0
+          ## What's new in 0.9.1
 
-          COLOR now has three tabs: **pick**, **palette** and **contrast**.
+          Bento now speaks English and Russian. The interface follows the system language;
+          macOS per-app language is supported in **System Settings → General → Language &
+          Region → Applications**, and **Settings → system → Language** offers System,
+          English and Русский directly in the app. Dates and plurals follow the interface
+          language, not the region.
 
-          - **Copy for SwiftUI and AppKit**: copy \`Color(.sRGB, …)\` and
-            \`NSColor(srgbRed: …)\` snippets alongside HEX, CSS RGB and HSL. The loupe,
-            the \`⌃⌥C\` shortcut and swatch selection still copy HEX.
-          - **Keep a named color library**: pin up to 16 colors, give them names, and keep
-            up to 24 recent colors across launches. Bento brings over your existing recents.
-          - **Export your palette**: save CSS variables, an Adobe Swatch Exchange (ASE)
-            color group or a 2× PNG swatch sheet with color labels.
-          - **Explore harmonies**: choose complementary, analogous or triadic colors on
-            **pick**. Click any result to select and copy it.
-          - **Check text contrast**: compare text and background colors, swap them and see
-            the contrast ratio and WCAG 2.2 AA/AAA results for normal and large text.
+          ### Русский
+
+          Bento теперь говорит на английском и русском. Интерфейс следует языку системы;
+          язык приложения можно выбрать в **Системных настройках → Основные → Язык и
+          регион → Приложения** или прямо в Bento: **Настройки → система → Язык**.
+
+          - Переключатель языка в настройках с вариантами «Системный», English и Русский.
+          - Переведены панель, настройки, COLOR, меню, уведомления, ошибки и подписи
+            VoiceOver.
+          - Русские склонения: «1 устройство», «2 устройства», «5 устройств»; даты и
+            время следуют языку интерфейса, а не региону.
+          - Подписи проверены на 344 pt: длинные строки сокращены или перенесены без
+            потери смысла.
+
+          ### English
+
+          - A language picker in Settings with System, English and Русский.
+          - Panel, settings, COLOR, menus, notifications, errors and accessibility labels
+            are localized.
+          - Russian plurals use `.stringsdict`; dates and plurals follow the interface
+            language even when the region is different.
+          - Labels were reviewed at 344 pt for clipping.
 
           ## Updates
 

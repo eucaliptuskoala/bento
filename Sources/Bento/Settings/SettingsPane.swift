@@ -55,7 +55,10 @@ private struct SettingsTabBar: View {
             ForEach(SettingsTab.allCases) { tab in
                 PaneTabButton(
                     title: tab.title,
-                    accessibilityLabel: "\(tab.title.capitalized) settings tab",
+                    accessibilityLabel: L10n.format(
+                        "settingsTabLabel",
+                        L10n.t(tab.title)
+                    ),
                     isSelected: settings.activeSettingsTab == tab
                 ) {
                     settings.activeSettingsTab = tab

@@ -20,6 +20,10 @@ cp Resources/Info.plist "$APP/Contents/Info.plist"
 if [ -f Resources/AppIcon.icns ]; then
     cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 fi
+for lproj in Resources/*.lproj; do
+    [ -d "$lproj" ] || continue
+    cp -R "$lproj" "$APP/Contents/Resources/"
+done
 
 FRAMEWORK="$(dirname "$BIN")/Sparkle.framework"
 if [ ! -d "$FRAMEWORK" ]; then

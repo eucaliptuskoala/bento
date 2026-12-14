@@ -95,16 +95,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         switch phase {
         case .focus:
             let minutes = model.pomodoro.activeBreakMinutes
-            let kind = model.pomodoro.currentBreakIsLong ? "long break" : "break"
             post(
-                title: "Focus complete",
-                body: "Your \(minutes) minute \(kind) has started.",
+                title: L10n.t("Focus complete"),
+                body: model.pomodoro.currentBreakIsLong
+                    ? L10n.count("notif.longBreakBody", minutes)
+                    : L10n.count("notif.breakBody", minutes),
                 symbol: "timer"
             )
         case .breakTime:
             post(
-                title: "Break over",
-                body: "Ready for another focus session.",
+                title: L10n.t("Break over"),
+                body: L10n.t("Ready for another focus session."),
                 symbol: "cup.and.saucer"
             )
         }
@@ -118,19 +119,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         if !connected.isEmpty && !disconnected.isEmpty {
             post(
-                title: "USB devices changed",
-                body: "Connected: \(AppDelegate.summary(connected)). Disconnected: \(AppDelegate.summary(disconnected)).",
+                title: L10n.t("USB devices changed"),
+                body: L10n.format(
+                    "Connected: %@. Disconnected: %@.",
+                    AppDelegate.summary(connected),
+                    AppDelegate.summary(disconnected)
+                ),
                 symbol: "cable.connector"
             )
         } else if !connected.isEmpty {
             post(
-                title: "USB connected",
+                title: L10n.t("USB connected"),
                 body: AppDelegate.summary(connected),
                 symbol: "cable.connector"
             )
         } else if !disconnected.isEmpty {
             post(
-                title: "USB disconnected",
+                title: L10n.t("USB disconnected"),
                 body: AppDelegate.summary(disconnected),
                 symbol: "cable.connector.slash"
             )
@@ -142,16 +147,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         var lines: [String] = []
         if !report.ejected.isEmpty {
-            lines.append("Ejected \(AppDelegate.summary(report.ejected))")
+            lines.append(L10n.format("Ejected %@", AppDelegate.summary(report.ejected)))
         }
         if !report.busy.isEmpty {
-            lines.append("\(AppDelegate.summary(report.busy)) is still in use")
+            lines.append(L10n.format(
+                "%@ is still in use",
+                AppDelegate.summary(report.busy)
+            ))
         }
         lines.append(contentsOf: report.failed)
 
         let success = report.busy.isEmpty && report.failed.isEmpty
         statusController?.presentNotice(PanelNotice(
-            title: success ? "USB ejected" : "Could not eject",
+            title: success ? L10n.t("USB ejected") : L10n.t("Could not eject"),
             body: lines.joined(separator: " · "),
             symbol: success ? "eject.fill" : "exclamationmark.triangle"
         ))
@@ -175,9 +183,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private static func summary(_ names: [String]) -> String {
         guard names.count > 1 else { return names.first ?? "" }
         if names.count == 2 {
-            return "\(names[0]) and \(names[1])"
+            return L10n.format("namePair", names[0], names[1])
         }
-        return "\(names[0]), \(names[1]) and \(names.count - 2) more"
+        return L10n.format(
+            "nameListMore",
+            names[0],
+            names[1],
+            names.count - 2
+        )
     }
 
     @objc private func handleWake() {

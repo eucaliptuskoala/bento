@@ -1,3 +1,4 @@
+import BentoCore
 import Combine
 import SwiftUI
 
@@ -26,13 +27,13 @@ struct SectionHeader: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(title)
+            Text(L10n.t(title))
                 .font(Typo.section)
                 .tracking(Typo.sectionTracking)
                 .foregroundStyle(Palette.secondary)
             Spacer(minLength: 0)
             if let trailing {
-                Text(trailing)
+                Text(L10n.t(trailing))
                     .font(Typo.small)
                     .foregroundStyle(Palette.secondary)
                     .lineLimit(1)
@@ -50,7 +51,7 @@ struct ActionText: View {
 
     var body: some View {
         Button(action: action) {
-            Text(title)
+            Text(L10n.t(title))
                 .font(Typo.action)
                 .foregroundStyle(hover.isHovering ? Palette.persimmon : color)
         }
@@ -77,8 +78,8 @@ struct ActionIcon: View {
         }
         .buttonStyle(.plain)
         .onHover { hover.isHovering = $0 }
-        .help(help)
-        .accessibilityLabel(help)
+        .help(L10n.t(help))
+        .accessibilityLabel(L10n.t(help))
     }
 }
 
@@ -91,7 +92,7 @@ struct Chip: View {
 
     var body: some View {
         Button(action: action) {
-            Text(title)
+            Text(L10n.t(title))
                 .font(Typo.small)
                 .monospacedDigit()
                 .foregroundStyle(isSelected ? Palette.matcha : (hover.isHovering ? Palette.ink : Palette.secondary))
@@ -137,7 +138,7 @@ struct PaneTabButton: View {
     var body: some View {
         Button(action: action) {
             VStack(spacing: 5) {
-                Text(title)
+                Text(L10n.t(title))
                     .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
                     .foregroundStyle(
                         isSelected
@@ -152,7 +153,7 @@ struct PaneTabButton: View {
         }
         .buttonStyle(.plain)
         .onHover { hover.isHovering = $0 }
-        .accessibilityLabel(accessibilityLabel)
+        .accessibilityLabel(L10n.t(accessibilityLabel))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

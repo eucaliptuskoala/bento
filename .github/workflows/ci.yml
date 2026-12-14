@@ -34,8 +34,13 @@ jobs:
       - name: Run the GUI self-test
         run: build/Bento.app/Contents/MacOS/Bento --self-test
 
+      - name: Run the GUI self-test in Russian
+        run: build/Bento.app/Contents/MacOS/Bento -AppleLanguages '(ru)' --self-test
+
       - name: Render previews
-        run: build/Bento.app/Contents/MacOS/Bento --render-panel build/preview
+        run: |
+          build/Bento.app/Contents/MacOS/Bento --render-panel build/preview
+          build/Bento.app/Contents/MacOS/Bento -AppleLanguages '(ru)' --render-panel build/preview-ru
 
       - name: Upload the app
         if: always()
@@ -50,5 +55,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: Bento-previews
-          path: build/preview
+          path: |
+            build/preview
+            build/preview-ru
           if-no-files-found: ignore

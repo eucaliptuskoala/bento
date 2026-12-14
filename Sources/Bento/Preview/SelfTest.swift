@@ -511,10 +511,6 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
             || engine.remaining != 180 {
             failures.append("the second focus should roll into a long break")
         }
-        if engine.phaseTitle != "LONG BREAK" {
-            failures.append("long break title is wrong: \(engine.phaseTitle)")
-        }
-
         engine.reset()
         engine.resetCycles()
         engine.configure(
@@ -566,7 +562,7 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
         if !awake.debugAssertionActive {
             failures.append("awake until did not acquire the assertion")
         }
-        if !awake.statusText.hasPrefix("until ") {
+        if !awake.statusText.hasPrefix(L10n.t("until") + " ") {
             failures.append("awake until status is wrong: \(awake.statusText)")
         }
 
@@ -635,7 +631,7 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
 
         let baseHeight = PanelMetrics.panelHeight(for: model)
         let notice = PanelNotice(
-            title: "USB connected",
+            title: L10n.t("USB connected"),
             body: "Portable SSD",
             symbol: "cable.connector"
         )

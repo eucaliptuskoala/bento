@@ -148,7 +148,7 @@ final class DiskArbitrationEjector: DiskEjecting {
     func eject(wholeDiskBSDName: String) async -> EjectOutcome {
         await withCheckedContinuation { continuation in
             guard let session = DASessionCreate(kCFAllocatorDefault) else {
-                continuation.resume(returning: .failed("Eject is unavailable"))
+                continuation.resume(returning: .failed(L10n.t("Eject is unavailable")))
                 return
             }
             DASessionScheduleWithRunLoop(
@@ -165,7 +165,7 @@ final class DiskArbitrationEjector: DiskEjecting {
                     CFRunLoopGetMain(),
                     CFRunLoopMode.defaultMode.rawValue
                 )
-                continuation.resume(returning: .failed("Disk not found"))
+                continuation.resume(returning: .failed(L10n.t("Disk not found")))
                 return
             }
 
@@ -220,7 +220,7 @@ private final class EjectBox {
         }
 
         let message = DADissenterGetStatusString(dissenter) as String?
-            ?? "The disk could not be ejected"
+            ?? L10n.t("The disk could not be ejected")
         continuation.resume(returning: .failed(message))
     }
 }

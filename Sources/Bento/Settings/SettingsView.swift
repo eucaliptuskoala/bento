@@ -14,6 +14,9 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 20) {
                 GeneralSettingsSection(settings: settings, loginItem: loginItem)
 
+                Hairline()
+                LanguageSettingsSection()
+
                 if notifications.isDenied {
                     NotificationDeniedHint(notifications: notifications)
                 }
@@ -90,6 +93,34 @@ private struct GeneralSettingsSection: View {
     }
 }
 
+private struct LanguageSettingsSection: View {
+    @StateObject private var language = LanguageSettingsModel()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SectionHeader("LANGUAGE")
+            Spacer().frame(height: 10)
+
+            HStack(spacing: 8) {
+                ForEach(AppLanguage.allCases) { option in
+                    Chip(
+                        title: option.title,
+                        isSelected: language.language == option
+                    ) {
+                        language.select(option)
+                    }
+                }
+            }
+
+            Text("Changes apply after Bento relaunches.")
+                .font(Typo.caption)
+                .foregroundStyle(Palette.secondary.opacity(0.8))
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 8)
+        }
+    }
+}
+
 private struct AppearanceSection: View {
     @ObservedObject var settings: SettingsStore
 
@@ -107,7 +138,7 @@ private struct AppearanceSection: View {
                         ) {
                             settings.appearance = mode
                         }
-                        .accessibilityLabel("\(mode.title) appearance")
+                        .accessibilityLabel(L10n.format("%@ appearance", mode.title))
                     }
                 }
 
@@ -136,7 +167,7 @@ private struct AppearanceSection: View {
                         ) {
                             settings.theme = mode
                         }
-                        .accessibilityLabel("\(mode.title) theme")
+                        .accessibilityLabel(L10n.format("%@ theme", mode.title))
                     }
                 }
 
@@ -169,10 +200,11 @@ private struct AppearanceSection: View {
             )
             .controlSize(.small)
             .tint(Palette.persimmon)
-            .accessibilityLabel("Glass opacity")
-            .accessibilityValue(
-                "\(Int((settings.glassOpacity * 100).rounded())) percent"
-            )
+            .accessibilityLabel(L10n.t("Glass opacity"))
+            .accessibilityValue(L10n.format(
+                "%lld percent",
+                Int((settings.glassOpacity * 100).rounded())
+            ))
 
             HStack {
                 Text("clear")
@@ -270,7 +302,7 @@ private struct BreaksSection: View {
             NumberStepperRow(
                 title: "long break every",
                 value: settings.longBreakEvery,
-                unit: "cycles",
+                unit: L10n.count("cyclesUnit", settings.longBreakEvery),
                 range: SettingsStore.minLongBreakEvery...SettingsStore.maxLongBreakEvery
             ) { cycles in
                 settings.longBreakEvery = cycles
@@ -296,7 +328,7 @@ private struct NumberStepperRow: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Text(title)
+            Text(L10n.t(title))
                 .font(Typo.body)
                 .foregroundStyle(Palette.ink)
 
@@ -305,7 +337,7 @@ private struct NumberStepperRow: View {
             StepButton(
                 symbol: "minus",
                 enabled: value > range.lowerBound,
-                accessibilityLabel: "Decrease \(title)"
+                accessibilityLabel: L10n.format("Decrease %@", L10n.t(title))
             ) {
                 onChange(max(value - 1, range.lowerBound))
             }
@@ -316,7 +348,7 @@ private struct NumberStepperRow: View {
                 .frame(minWidth: 22)
                 .multilineTextAlignment(.trailing)
 
-            Text(unit)
+            Text(L10n.t(unit))
                 .font(Typo.caption)
                 .foregroundStyle(Palette.secondary)
                 .frame(width: unit == "min" ? 22 : 38, alignment: .leading)
@@ -324,7 +356,7 @@ private struct NumberStepperRow: View {
             StepButton(
                 symbol: "plus",
                 enabled: value < range.upperBound,
-                accessibilityLabel: "Increase \(title)"
+                accessibilityLabel: L10n.format("Increase %@", L10n.t(title))
             ) {
                 onChange(min(value + 1, range.upperBound))
             }
@@ -430,9 +462,9 @@ private struct SoundSection: View {
     }
 
     private var soundMenu: some View {
-        Menu(settings.completionSound) {
+        Menu(L10n.t(settings.completionSound)) {
             ForEach(SettingsStore.availableSoundNames, id: \.self) { name in
-                Button(name) {
+                Button(L10n.t(name)) {
                     settings.completionSound = name
                 }
             }
@@ -489,7 +521,7 @@ private struct UpdatesSettingsSection: View {
                     updater.canCheckForUpdates ? Palette.persimmon : Palette.secondary
                 )
                 .disabled(!updater.canCheckForUpdates)
-                .accessibilityLabel("Check for updates now")
+                .accessibilityLabel(L10n.t("Check for updates now"))
 
                 Spacer(minLength: 0)
             }
@@ -510,18 +542,19 @@ private struct UpdatesSettingsSection: View {
 
     private var lastCheckedText: String {
         guard let date = updater.lastUpdateCheckDate else {
-            return "never checked"
+            return L10n.t("never checked")
         }
         let formatter = DateFormatter()
         formatter.dateStyle = .medium
         formatter.timeStyle = .short
-        return "last checked \(formatter.string(from: date))"
+        formatter.locale = L10n.locale
+        return L10n.format("last checked %@", formatter.string(from: date))
     }
 
     private var versionText: String {
         let version = Bundle.main.object(
             forInfoDictionaryKey: "CFBundleShortVersionString"
-        ) as? String ?? "development"
+        ) as? String ?? L10n.t("development")
         let build = Bundle.main.object(
             forInfoDictionaryKey: "CFBundleVersion"
         ) as? String ?? "—"
@@ -536,7 +569,7 @@ private struct SettingsToggleRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Text(title)
+            Text(L10n.t(title))
                 .font(Typo.body)
                 .foregroundStyle(Palette.ink)
                 .accessibilityHidden(true)
@@ -548,7 +581,7 @@ private struct SettingsToggleRow: View {
                 .toggleStyle(.switch)
                 .controlSize(.small)
                 .tint(Palette.persimmon)
-                .accessibilityLabel(accessibilityLabel)
+                .accessibilityLabel(L10n.t(accessibilityLabel))
         }
     }
 }
@@ -599,7 +632,11 @@ private struct PresetSlot: View {
         }
         .buttonStyle(.plain)
         .onHover { hover.isHovering = $0 }
-        .accessibilityLabel("Preset \(index + 1), \(value) minutes")
+        .accessibilityLabel(L10n.format(
+            "Preset %1$lld, %2$lld minutes",
+            index + 1,
+            value
+        ))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

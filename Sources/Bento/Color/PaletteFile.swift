@@ -40,8 +40,8 @@ enum PaletteFileFormat: String, CaseIterable {
 
         var errorDescription: String? {
             switch self {
-            case .emptyPalette: return "Pick or pin a color before exporting."
-            case .pngEncoding: return "Bento could not render the swatch sheet."
+            case .emptyPalette: return L10n.t("Pick or pin a color before exporting.")
+            case .pngEncoding: return L10n.t("Bento could not render the swatch sheet.")
             }
         }
     }

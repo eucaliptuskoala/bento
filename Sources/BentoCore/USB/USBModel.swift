@@ -119,11 +119,10 @@ public final class USBModel {
     }
 
     public var summary: String {
-        guard totalCount > 0 else { return "none" }
-        let deviceWord = totalCount == 1 ? "device" : "devices"
-        guard hubCount > 0 else { return "\(totalCount) \(deviceWord)" }
-        let hubWord = hubCount == 1 ? "hub" : "hubs"
-        return "\(totalCount) \(deviceWord) · \(hubCount) \(hubWord)"
+        guard totalCount > 0 else { return L10n.t("none") }
+        let devices = L10n.count("usb.deviceCount", totalCount)
+        guard hubCount > 0 else { return devices }
+        return "\(devices) · \(L10n.count("usb.hubCount", hubCount))"
     }
 
     public func refresh() {

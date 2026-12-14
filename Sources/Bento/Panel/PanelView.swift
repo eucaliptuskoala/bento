@@ -112,7 +112,7 @@ private struct PanelNoticeBanner: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Dismiss notification")
+            .accessibilityLabel(L10n.t("Dismiss notification"))
         }
         .padding(.horizontal, 10)
         .frame(height: 48)

@@ -27,7 +27,7 @@ struct ColorContrastPage: View {
                     Text(ratioText)
                         .font(.system(size: 24, weight: .regular).monospacedDigit())
                         .foregroundStyle(Palette.ink)
-                        .accessibilityLabel("Contrast ratio \(ratioText)")
+                        .accessibilityLabel(L10n.format("Contrast ratio %@", ratioText))
                 }
                 .frame(width: 112, alignment: .leading)
             }
@@ -68,12 +68,14 @@ struct ColorContrastPage: View {
     private func colorSlot(_ title: String, selection: Binding<BentoColor>) -> some View {
         let color = selection.wrappedValue
         return VStack(alignment: .leading, spacing: 6) {
-            SectionHeader(title.uppercased())
+            SectionHeader(L10n.t(title).uppercased())
             HStack(spacing: 6) {
                 ColorTile(color: color).frame(width: 17, height: 17)
                 Menu {
                     if let current = model.current {
-                        Button("Current (\(current.hex))") { selection.wrappedValue = current }
+                        Button(L10n.format("Current (%@)", current.hex)) {
+                            selection.wrappedValue = current
+                        }
                         Divider()
                     }
                     Button("White (#FFFFFF)") { selection.wrappedValue = .white }
@@ -90,7 +92,7 @@ struct ColorContrastPage: View {
                         .foregroundStyle(Palette.ink)
                 }
                 .menuStyle(.borderlessButton)
-                .accessibilityLabel("\(title) color")
+                .accessibilityLabel(L10n.format("colorSlotLabel", L10n.t(title)))
                 .accessibilityValue(color.hex)
             }
             .padding(.leading, 7)
@@ -133,8 +135,8 @@ struct ColorContrastPage: View {
                 .foregroundStyle(Palette.ink)
                 .frame(width: 46, alignment: .leading)
                 .accessibilityHidden(true)
-            resultBadge(normal, label: "\(level) normal text")
-            resultBadge(large, label: "\(level) large text")
+            resultBadge(normal, label: L10n.format("levelNormalText", level))
+            resultBadge(large, label: L10n.format("levelLargeText", level))
         }
     }
 
@@ -145,7 +147,7 @@ struct ColorContrastPage: View {
             Image(systemName: passes ? "checkmark" : "xmark")
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(passes ? Palette.matcha : Palette.persimmon)
-            Text(passes ? "Pass" : "Fail")
+            Text(L10n.t(passes ? "Pass" : "Fail"))
                 .font(Typo.small)
                 .foregroundStyle(Palette.ink)
             Spacer(minLength: 0)
@@ -157,6 +159,11 @@ struct ColorContrastPage: View {
         .frame(height: 24)
         .background(Palette.card, in: RoundedRectangle(cornerRadius: 5))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(label): \(passes ? "pass" : "fail"), minimum \(threshold)")
+        .accessibilityLabel(L10n.format(
+            "contrastResultLabel",
+            label,
+            L10n.t(passes ? "pass" : "fail"),
+            threshold
+        ))
     }
 }

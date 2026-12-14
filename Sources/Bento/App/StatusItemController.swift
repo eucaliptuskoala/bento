@@ -241,8 +241,8 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
                 appearance: button.effectiveAppearance
             )
             button.toolTip = engine.phase == .focus
-                ? "Focus — \(engine.timeText)"
-                : "Break — \(engine.timeText)"
+                ? L10n.format("Focus — %@", engine.timeText)
+                : L10n.format("Break — %@", engine.timeText)
         } else {
             guard force || lastKey != "idle" else { return }
             lastKey = "idle"
@@ -376,7 +376,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         guard paletteSave == nil, !entries.isEmpty else { return }
 
         let panel = NSSavePanel()
-        panel.title = "Export Bento Palette"
+        panel.title = L10n.t("Export Bento Palette")
         panel.nameFieldStringValue = format.filename
         panel.allowedContentTypes = [format.contentType]
         panel.canCreateDirectories = true
@@ -394,13 +394,13 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
                 do {
                     try format.write(entries, to: url)
                     self.presentNotice(PanelNotice(
-                        title: "Palette exported",
+                        title: L10n.t("Palette exported"),
                         body: url.lastPathComponent,
                         symbol: "checkmark.circle"
                     ))
                 } catch {
                     self.presentNotice(PanelNotice(
-                        title: "Could not export palette",
+                        title: L10n.t("Could not export palette"),
                         body: error.localizedDescription,
                         symbol: "exclamationmark.triangle"
                     ))
@@ -583,33 +583,33 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     private func showContextMenu() {
         let menu = NSMenu()
         let colorItem = menu.addItem(
-            withTitle: "Pick Color…",
+            withTitle: L10n.t("Pick Color…"),
             action: #selector(pickColorFromMenu),
             keyEquivalent: ""
         )
         colorItem.target = self
         let settingsItem = menu.addItem(
-            withTitle: "Settings…",
+            withTitle: L10n.t("Settings…"),
             action: #selector(openSettingsFromMenu),
             keyEquivalent: ","
         )
         settingsItem.target = self
         if model.updater != nil {
             let updatesItem = menu.addItem(
-                withTitle: "Check for Updates…",
+                withTitle: L10n.t("Check for Updates…"),
                 action: #selector(checkForUpdatesFromMenu),
                 keyEquivalent: ""
             )
             updatesItem.target = self
         }
         menu.addItem(
-            withTitle: "About Bento",
+            withTitle: L10n.t("About Bento"),
             action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)),
             keyEquivalent: ""
         )
         menu.addItem(.separator())
         menu.addItem(
-            withTitle: "Quit Bento",
+            withTitle: L10n.t("Quit Bento"),
             action: #selector(NSApplication.terminate(_:)),
             keyEquivalent: "q"
         )

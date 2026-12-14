@@ -234,23 +234,23 @@ private struct Record {
     func device(children: [USBDevice]) -> USBDevice {
         var details: [USBDevice.Detail] = []
         if let vendorName {
-            details.append(.init(label: "Vendor", value: vendorName))
+            details.append(.init(label: L10n.t("Vendor"), value: vendorName))
         }
         if let vendorID, let productID, vendorID != 0 || productID != 0 {
             details.append(.init(
-                label: "IDs",
+                label: L10n.t("IDs"),
                 value: String(format: "0x%04X : 0x%04X", vendorID, productID)
             ))
         }
         if let serial {
-            details.append(.init(label: "Serial", value: serial))
+            details.append(.init(label: L10n.t("Serial"), value: serial))
         }
         if let speedDetail {
-            details.append(.init(label: "Speed", value: speedDetail))
+            details.append(.init(label: L10n.t("Speed"), value: speedDetail))
         }
         if let locationID {
             details.append(.init(
-                label: "Location",
+                label: L10n.t("Location"),
                 value: String(format: "0x%08X", locationID)
             ))
         }
@@ -258,10 +258,10 @@ private struct Record {
         let subtitle: String
         if classCode == 9 {
             subtitle = children.isEmpty
-                ? "Hub"
-                : "Hub · \(children.count) \(children.count == 1 ? "port" : "ports")"
+                ? L10n.t("Hub")
+                : L10n.count("usb.hubWithPorts", children.count)
         } else {
-            subtitle = category
+            subtitle = L10n.t(category)
         }
 
         return USBDevice(

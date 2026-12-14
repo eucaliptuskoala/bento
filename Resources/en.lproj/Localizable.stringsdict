@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>usb.deviceCount</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>%#@devices@</string>
+        <key>devices</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key>
+            <string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key>
+            <string>lld</string>
+            <key>one</key>
+            <string>%lld device</string>
+            <key>other</key>
+            <string>%lld devices</string>
+        </dict>
+    </dict>
+    <key>usb.hubCount</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>%#@hubs@</string>
+        <key>hubs</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key>
+            <string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key>
+            <string>lld</string>
+            <key>one</key>
+            <string>%lld hub</string>
+            <key>other</key>
+            <string>%lld hubs</string>
+        </dict>
+    </dict>
+    <key>usb.hubWithPorts</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>Hub · %#@ports@</string>
+        <key>ports</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key>
+            <string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key>
+            <string>lld</string>
+            <key>one</key>
+            <string>%lld port</string>
+            <key>other</key>
+            <string>%lld ports</string>
+        </dict>
+    </dict>
+    <key>notif.breakBody</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>Your %#@minutes@ break has started.</string>
+        <key>minutes</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key>
+            <string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key>
+            <string>lld</string>
+            <key>one</key>
+            <string>%lld minute</string>
+            <key>other</key>
+            <string>%lld minute</string>
+        </dict>
+    </dict>
+    <key>cyclesUnit</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>%#@cycles@</string>
+        <key>cycles</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key>
+            <string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key>
+            <string>lld</string>
+            <key>one</key>
+            <string>cycle</string>
+            <key>other</key>
+            <string>cycles</string>
+        </dict>
+    </dict>
+    <key>notif.longBreakBody</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>Your %#@minutes@ long break has started.</string>
+        <key>minutes</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key>
+            <string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key>
+            <string>lld</string>
+            <key>one</key>
+            <string>%lld minute</string>
+            <key>other</key>
+            <string>%lld minute</string>
+        </dict>
+    </dict>
+</dict>
+</plist>

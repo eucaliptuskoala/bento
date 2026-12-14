@@ -59,20 +59,20 @@ extension USBDevice {
         USBDevice(
             id: "keyboard",
             name: "MX Keys",
-            subtitle: "Keyboard",
+            subtitle: L10n.t("Keyboard"),
             symbol: "keyboard",
             badge: "USB 2 · 480M",
             details: [
-                .init(label: "Vendor", value: "Logitech"),
-                .init(label: "IDs", value: "0x046D : 0xC548"),
-                .init(label: "Serial", value: "A1B2C3D4"),
-                .init(label: "Location", value: "0x03100000")
+                .init(label: L10n.t("Vendor"), value: "Logitech"),
+                .init(label: L10n.t("IDs"), value: "0x046D : 0xC548"),
+                .init(label: L10n.t("Serial"), value: "A1B2C3D4"),
+                .init(label: L10n.t("Location"), value: "0x03100000")
             ]
         ),
         USBDevice(
             id: "hub",
             name: "USB-C Hub",
-            subtitle: "Hub · 4 ports",
+            subtitle: L10n.count("usb.hubWithPorts", 4),
             symbol: "square.grid.2x2",
             badge: "USB 3 · 5G",
             isHub: true,
@@ -80,21 +80,21 @@ extension USBDevice {
                 USBDevice(
                     id: "ssd",
                     name: "Portable SSD",
-                    subtitle: "Storage",
+                    subtitle: L10n.t("Storage"),
                     symbol: "externaldrive",
                     badge: "USB 3 · 5G",
                     details: [
-                        .init(label: "Vendor", value: "Samsung"),
-                        .init(label: "IDs", value: "0x04E8 : 0x61F5"),
-                        .init(label: "Serial", value: "S5YLNF0R"),
-                        .init(label: "Location", value: "0x03200000")
+                        .init(label: L10n.t("Vendor"), value: "Samsung"),
+                        .init(label: L10n.t("IDs"), value: "0x04E8 : 0x61F5"),
+                        .init(label: L10n.t("Serial"), value: "S5YLNF0R"),
+                        .init(label: L10n.t("Location"), value: "0x03200000")
                     ],
                     registryPath: mockSSDRegistryPath
                 ),
                 USBDevice(
                     id: "ethernet",
                     name: "Ethernet",
-                    subtitle: "Network",
+                    subtitle: L10n.t("Network"),
                     symbol: "network",
                     badge: "USB 3 · 5G"
                 )
@@ -103,14 +103,14 @@ extension USBDevice {
         USBDevice(
             id: "audio",
             name: "Scarlett 2i2",
-            subtitle: "Audio",
+            subtitle: L10n.t("Audio"),
             symbol: "waveform",
             badge: "USB 2 · 480M",
             details: [
-                .init(label: "Vendor", value: "Focusrite"),
-                .init(label: "IDs", value: "0x1235 : 0x8210"),
-                .init(label: "Serial", value: "F2A9C1"),
-                .init(label: "Location", value: "0x03300000")
+                .init(label: L10n.t("Vendor"), value: "Focusrite"),
+                .init(label: L10n.t("IDs"), value: "0x1235 : 0x8210"),
+                .init(label: L10n.t("Serial"), value: "F2A9C1"),
+                .init(label: L10n.t("Location"), value: "0x03300000")
             ]
         )
     ]

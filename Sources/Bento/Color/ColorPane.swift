@@ -43,7 +43,10 @@ struct ColorPaneView: View {
                 ForEach(ColorPaneTab.allCases, id: \.self) { tab in
                     PaneTabButton(
                         title: tab.rawValue,
-                        accessibilityLabel: "\(tab.rawValue.capitalized) color tab",
+                        accessibilityLabel: L10n.format(
+                            "colorTabLabel",
+                            L10n.t(tab.rawValue).capitalized
+                        ),
                         isSelected: tab == state.tab
                     ) {
                         state.tab = tab
@@ -106,16 +109,21 @@ struct ColorPaneView: View {
                     guard let color = model.current else { return }
                     if isPinned { model.unpin(color) } else { model.pin(color) }
                 } label: {
-                    Label(isPinned ? "unpin" : "pin", systemImage: isPinned ? "pin.slash" : "pin")
-                        .font(Typo.small)
-                        .foregroundStyle(atLimit || model.current == nil ? Palette.secondary : Palette.ink)
-                        .frame(width: 62, height: 26)
-                        .background(Palette.selection, in: RoundedRectangle(cornerRadius: 7))
-                        .contentShape(Rectangle())
+                    Label(
+                        L10n.t(isPinned ? "unpin" : "pin"),
+                        systemImage: isPinned ? "pin.slash" : "pin"
+                    )
+                    .font(Typo.small)
+                    .foregroundStyle(atLimit || model.current == nil ? Palette.secondary : Palette.ink)
+                    .frame(width: 94, height: 26)
+                    .background(Palette.selection, in: RoundedRectangle(cornerRadius: 7))
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .disabled(model.current == nil || atLimit)
-                .help(atLimit ? "Unpin a color to make room" : (isPinned ? "Unpin current color" : "Pin current color"))
+                .help(L10n.t(atLimit
+                    ? "Unpin a color to make room"
+                    : (isPinned ? "Unpin current color" : "Pin current color")))
             }
 
             copyFormats
@@ -135,12 +143,13 @@ struct ColorPaneView: View {
                     }
                     .frame(maxWidth: .infinity)
                     .disabled(model.current == nil)
-                    .help("Copy \(format.rawValue)")
-                    .accessibilityLabel("Copy \(format.rawValue)")
+                    .help(L10n.format("Copy %@", format.rawValue))
+                    .accessibilityLabel(L10n.format("Copy %@", format.rawValue))
                 }
             }
 
-            Text(model.current.map { state.format.text(for: $0) } ?? "Pick a color to copy its value.")
+            Text(model.current.map { state.format.text(for: $0) }
+                ?? L10n.t("Pick a color to copy its value."))
                 .font(.system(size: 10.5, design: .monospaced))
                 .foregroundStyle(Palette.ink)
                 .lineLimit(2)
@@ -157,17 +166,17 @@ struct ColorPaneView: View {
                 SectionHeader("HARMONY")
                 Menu {
                     ForEach(ColorHarmony.allCases, id: \.self) { harmony in
-                        Button(harmony.rawValue.capitalized) { state.harmony = harmony }
+                        Button(L10n.t(harmony.rawValue).capitalized) { state.harmony = harmony }
                     }
                 } label: {
-                    Text(state.harmony.rawValue)
+                    Text(L10n.t(state.harmony.rawValue))
                         .font(Typo.small)
                         .foregroundStyle(Palette.ink)
                 }
                 .menuStyle(.borderlessButton)
                 .fixedSize()
-                .accessibilityLabel("Color harmony")
-                .accessibilityValue(state.harmony.rawValue)
+                .accessibilityLabel(L10n.t("Color harmony"))
+                .accessibilityValue(L10n.t(state.harmony.rawValue))
             }
 
             if let color = model.current {
@@ -186,8 +195,11 @@ struct ColorPaneView: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel(index == 0 ? "Base color \(swatch.hex)" : "Harmony color \(swatch.hex)")
-                        .help("Choose and copy \(swatch.hex)")
+                        .accessibilityLabel(L10n.format(
+                            index == 0 ? "Base color %@" : "Harmony color %@",
+                            swatch.hex
+                        ))
+                        .help(L10n.format("Choose and copy %@", swatch.hex))
                     }
                 }
             } else {
@@ -252,7 +264,8 @@ private struct ColorSwatchView: View {
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .stroke(Palette.hairline, lineWidth: 0.5)
         )
-        .accessibilityLabel(color.map { "Current color \($0.hex)" } ?? "No color selected")
+        .accessibilityLabel(color.map { L10n.format("Current color %@", $0.hex) }
+            ?? L10n.t("No color selected"))
     }
 }
 
@@ -288,8 +301,8 @@ private struct PickButton: View {
         }
         .buttonStyle(.plain)
         .onHover { hover.isHovering = $0 }
-        .help("Pick a color from the screen and copy its HEX (⌃⌥C)")
-        .accessibilityLabel("Pick a color from the screen and copy its HEX")
+        .help(L10n.t("Pick a color from the screen and copy its HEX (⌃⌥C)"))
+        .accessibilityLabel(L10n.t("Pick a color from the screen and copy its HEX"))
     }
 }
 
@@ -312,7 +325,7 @@ private struct HexField: View {
                 .font(Typo.monoSmall)
                 .foregroundStyle(Palette.ink)
                 .onSubmit(submit)
-                .accessibilityLabel("HEX color")
+                .accessibilityLabel(L10n.t("HEX color"))
 
             Image(systemName: "arrow.turn.down.left")
                 .font(.system(size: 9, weight: .medium))

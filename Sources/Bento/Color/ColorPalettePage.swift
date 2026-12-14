@@ -45,7 +45,7 @@ struct ColorPalettePage: View {
             Spacer(minLength: 0)
             Menu {
                 ForEach(PaletteFileFormat.allCases, id: \.self) { format in
-                    Button(format.title) { onExport(format) }
+                    Button(L10n.t(format.title)) { onExport(format) }
                 }
             } label: {
                 Label("export…", systemImage: "square.and.arrow.up")
@@ -61,12 +61,14 @@ struct ColorPalettePage: View {
 
     private var exportSource: String {
         if !model.pinned.isEmpty {
-            return "\(model.pinned.count) pinned"
+            return L10n.format("export.pinned", model.pinned.count)
         }
         if !model.recents.isEmpty {
-            return "\(model.recents.count) recent"
+            return L10n.format("export.recent", model.recents.count)
         }
-        return model.current == nil ? "No colors to export" : "Current color"
+        return model.current == nil
+            ? L10n.t("No colors to export")
+            : L10n.t("Current color")
     }
 
     private func selectionActions(for color: BentoColor) -> some View {
@@ -81,12 +83,12 @@ struct ColorPalettePage: View {
                     rename.text = entry.name ?? ""
                     rename.entryID = entry.id
                 }
-                .accessibilityLabel("Rename \(entry.displayName)")
+                .accessibilityLabel(L10n.format("Rename %@", entry.displayName))
                 ActionText(title: "unpin", color: Palette.secondary) { model.unpin(color) }
-                    .accessibilityLabel("Unpin \(entry.displayName)")
+                    .accessibilityLabel(L10n.format("Unpin %@", entry.displayName))
             } else if model.pinned.count < ColorModel.maxPinned {
                 ActionText(title: "pin", color: Palette.persimmon) { model.pin(color) }
-                    .accessibilityLabel("Pin \(color.hex)")
+                    .accessibilityLabel(L10n.format("Pin %@", color.hex))
             } else {
                 Text("Pin limit reached")
                     .font(Typo.small)
@@ -103,7 +105,10 @@ struct ColorPalettePage: View {
                 .font(Typo.body)
                 .focused($nameFocused)
                 .accessibilityLabel("Color name")
-                .help("Up to \(ColorEntry.maxNameLength) characters; leave blank to use HEX")
+                .help(L10n.format(
+                    "Up to %lld characters; leave blank to use HEX",
+                    ColorEntry.maxNameLength
+                ))
                 .onSubmit { saveName(for: id) }
                 .onExitCommand { rename.entryID = nil }
                 .onAppear { nameFocused = true }
@@ -138,7 +143,7 @@ struct ColorPalettePage: View {
             HStack(spacing: 12) {
                 SectionHeader("RECENT", trailing: "\(model.recents.count)/\(ColorModel.maxRecents)")
                 if !model.recents.isEmpty {
-                    ActionText(title: "clear", color: Palette.secondary) { model.clearHistory() }
+                    ActionText(title: "clearRecents", color: Palette.secondary) { model.clearHistory() }
                         .accessibilityLabel("Clear recent colors")
                 }
             }
@@ -172,7 +177,12 @@ struct ColorPalettePage: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(entry.name.map { "\($0), \(entry.color.hex)" } ?? entry.color.hex)
                 .accessibilityAddTraits(selected ? .isSelected : [])
-                .help("Choose and copy \(entry.displayName == entry.color.hex ? entry.color.hex : "\(entry.displayName) (\(entry.color.hex))")")
+                .help(L10n.format(
+                    "Choose and copy %@",
+                    entry.displayName == entry.color.hex
+                        ? entry.color.hex
+                        : "\(entry.displayName) (\(entry.color.hex))"
+                ))
             }
         }
     }

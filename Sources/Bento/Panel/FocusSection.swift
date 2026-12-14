@@ -36,7 +36,7 @@ struct FocusSection: View {
             SectionHeader(
                 engine.phaseTitle,
                 trailing: engine.phase == .breakTime
-                    ? "\(engine.activeBreakMinutes) min"
+                    ? L10n.format("breakLength", engine.activeBreakMinutes)
                     : nil
             )
 
@@ -60,7 +60,7 @@ struct FocusSection: View {
                 } else {
                     ForEach(Array(settings.focusPresets.enumerated()), id: \.offset) { _, minutes in
                         ActionText(
-                            title: "\(minutes)m",
+                            title: L10n.format("minutesShort", minutes),
                             color: engine.focusMinutes == minutes ? Palette.ink : Palette.secondary
                         ) {
                             engine.setDuration(minutes: minutes)

@@ -39,7 +39,7 @@ struct DevicesSection: View {
                     ActionText(title: "eject all", color: Palette.persimmon) {
                         Task { await model.ejectAll() }
                     }
-                    .accessibilityLabel("Eject all USB storage devices")
+                    .accessibilityLabel(L10n.t("Eject all USB storage devices"))
                 }
             }
         }
@@ -118,8 +118,8 @@ private struct EjectButton: View {
         }
         .buttonStyle(.plain)
         .onHover { hover.isHovering = $0 }
-        .help("Eject \(deviceName)")
-        .accessibilityLabel("Eject \(deviceName)")
+        .help(L10n.format("Eject %@", deviceName))
+        .accessibilityLabel(L10n.format("Eject %@", deviceName))
     }
 }
 

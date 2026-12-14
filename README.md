@@ -85,6 +85,14 @@ install the latest release manually once. The Updates section in
 **Settings → system** lets you turn automatic checks on or off, run a check immediately and
 see the last check time. Starting with 0.7.0, Bento can also launch at login.
 
+## Language
+
+Bento ships in English and Russian. By default it follows the system language, including
+the per-app language in **System Settings → General → Language & Region → Applications**.
+You can also pick **System**, **English** or **Русский** in **Settings → system → Language**;
+Bento offers to relaunch, because macOS resolves the interface language at launch. Dates,
+numbers and plurals follow the selected interface language, not the region.
+
 ## Build and run
 
 ```sh
@@ -106,8 +114,10 @@ long/short breaks, extend, awake deadlines and assertions, awake until, settings
 persistence and clamping, panel height calculations including notices, USB summaries,
 volume matching and protected volumes, connect/disconnect diffing, the tick-strip scale,
 color parsing and copy formats, color-library migration and persistence, harmonies,
-WCAG thresholds and CSS/ASE export. The suite also checks that
-`Resources/Info.plist` has the Sparkle feed URL and a valid EdDSA public key. These tests
+WCAG thresholds and CSS/ASE export. Localization tests keep the English and Russian
+catalogs in sync, check format specifiers and plural categories, and fail when a UI
+literal is missing from a catalog. The suite also checks that `Resources/Info.plist` has
+the Sparkle feed URL and a valid EdDSA public key. These tests
 are headless and do not touch IOKit, `UserDefaults.standard` or the GUI.
 
 GitHub Actions runs `swift test`, builds the universal app, runs the GUI self-test and
@@ -196,8 +206,9 @@ swift build
 ```
 
 Writes 2× PNGs for the light, dark, empty and notice panel states, the three settings and
-three color tabs, the menu bar pill and icon. The app icon can be regenerated with
-`bash scripts/make-icon.sh`.
+three color tabs, the menu bar pill and icon. Add `-AppleLanguages '(ru)'` before
+`--render-panel` to render the Russian interface and review it for clipped labels. The app
+icon can be regenerated with `bash scripts/make-icon.sh`.
 
 ## Self-test and diagnostics
 
@@ -234,10 +245,10 @@ bash scripts/package.sh
 ```
 
 This builds a universal release bundle and writes both
-`build/dist/Bento-0.9.0.zip` and `build/dist/Bento-0.9.0.dmg`. The DMG contains Bento
+`build/dist/Bento-0.9.1.zip` and `build/dist/Bento-0.9.1.dmg`. The DMG contains Bento
 and an Applications shortcut for drag-to-install.
 
-Pushing a tag like `v0.9.0` runs the release workflow: it checks that the tag matches
+Pushing a tag like `v0.9.1` runs the release workflow: it checks that the tag matches
 `Info.plist`, runs the unit tests and GUI self-test, rebuilds both artifacts, generates
 a signed `appcast.xml`, writes `SHA256SUMS.txt` and publishes a GitHub Release. The
 workflow uses ad-hoc signing; see the Gatekeeper note below.
@@ -286,6 +297,13 @@ open /Applications/Bento.app
 - Automatic updates through Sparkle 2 with an EdDSA-signed appcast — working.
 - Launch at login through `SMAppService` with the approval flow — implemented; needs a real
   logout/login to verify on each Mac.
+- English and Russian interface, including accessibility labels, notifications, menus and
+  Russian plurals — implemented; the Russian text is reviewed with rendered previews.
+
+## Roadmap
+
+See [ROADMAP.md](ROADMAP.md) for the path to 1.0, including localization and
+accessibility, the parked usability pass, and the plans for later releases.
 
 ## License
 

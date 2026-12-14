@@ -61,16 +61,16 @@ public final class AwakeModel {
     }
 
     public var statusText: String {
-        guard isOn else { return "off" }
+        guard isOn else { return L10n.t("off") }
         if manualInfinite { return "∞" }
         if let manualDeadline {
             let time = manualDeadline.formatted(date: .omitted, time: .shortened)
             if manualIsScheduled, Calendar.current.isDateInTomorrow(manualDeadline) {
-                return "until tomorrow \(time)"
+                return L10n.format("until tomorrow %@", time)
             }
-            return "until \(time)"
+            return L10n.format("until %@", time)
         }
-        return "Focus session"
+        return L10n.t("Focus session")
     }
 
     public var debugAssertionActive: Bool {

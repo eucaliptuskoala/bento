@@ -29,7 +29,7 @@ func renderPanelPreviews(to directory: String) {
     )
     let notice = AppModel.preview(.idle)
     notice.notice = PanelNotice(
-        title: "USB connected",
+        title: L10n.t("USB connected"),
         body: "Portable SSD",
         symbol: "cable.connector"
     )

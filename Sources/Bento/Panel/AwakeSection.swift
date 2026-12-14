@@ -57,7 +57,9 @@ struct AwakeSection: View {
                     .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
-                .help(awake.isOn ? "Stop keeping the Mac awake" : "Keep the Mac awake")
+                .help(L10n.t(awake.isOn
+                    ? "Stop keeping the Mac awake"
+                    : "Keep the Mac awake"))
 
                 HStack(spacing: 6) {
                     ForEach(AwakeModel.presets, id: \.self) { minutes in
@@ -110,7 +112,7 @@ struct AwakeSection: View {
             )
             .datePickerStyle(.field)
             .labelsHidden()
-            .accessibilityLabel("Time to keep the Mac awake until")
+            .accessibilityLabel(L10n.t("Time to keep the Mac awake until"))
 
             Text("A time that already passed means tomorrow.")
                 .font(Typo.caption)
@@ -133,6 +135,8 @@ struct AwakeSection: View {
     }
 
     private func label(for minutes: Int) -> String {
-        minutes < 60 ? "\(minutes)m" : "\(minutes / 60)h"
+        minutes < 60
+            ? L10n.format("minutesShort", minutes)
+            : L10n.format("hoursShort", minutes / 60)
     }
 }
