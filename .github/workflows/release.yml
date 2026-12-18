@@ -106,7 +106,7 @@ jobs:
           - A language picker in Settings with System, English and Русский.
           - Panel, settings, COLOR, menus, notifications, errors and accessibility labels
             are localized.
-          - Russian plurals use `.stringsdict`; dates and plurals follow the interface
+          - Russian plurals use \`.stringsdict\`; dates and plurals follow the interface
             language even when the region is different.
           - Labels were reviewed at 344 pt for clipping.
 
