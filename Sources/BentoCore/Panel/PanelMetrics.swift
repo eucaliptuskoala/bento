@@ -1,15 +1,16 @@
 import CoreGraphics
 
 public enum PanelMetrics {
-    public static let width: CGFloat = 344
-    public static let baseHeight: CGFloat = 352
+    public static let width: CGFloat = 312
+    public static let padding: CGFloat = 12
+    public static let baseHeight: CGFloat = 328
     public static let emptyStateHeight: CGFloat = 40
     public static let deviceRowHeight: CGFloat = 38
     public static let deviceListPadding: CGFloat = 12
     public static let maxDeviceListHeight: CGFloat = 166
-    public static let settingsHeight: CGFloat = 392
-    public static let colorHeight: CGFloat = 392
-    public static let noticeHeight: CGFloat = 58
+    public static let settingsHeight: CGFloat = 368
+    public static let colorHeight: CGFloat = 368
+    public static let noticeHeight: CGFloat = 56
 
     @MainActor
     public static func deviceListHeight(for model: AppModel) -> CGFloat {

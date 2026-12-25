@@ -51,7 +51,7 @@ public final class SettingsStore: ObservableObject {
         "Glass", "Ping", "Pop", "Tink", "Purr", "Submarine",
         "Basso", "Blow", "Bottle", "Frog", "Funk", "Hero", "Morse", "Sosumi"
     ]
-    public static let defaultGlassOpacity: Double = 0
+    public static let defaultGlassDarkening: Double = 0
     public static let defaultBreakMinutes = 5
     public static let defaultLongBreakMinutes = 15
     public static let defaultLongBreakEvery = 4
@@ -69,7 +69,8 @@ public final class SettingsStore: ObservableObject {
         }
     }
 
-    /// Light/dark override for the whole app. `.system` follows macOS.
+    /// Light/dark override for the Bento theme. The native surface always
+    /// follows macOS, like the menu bar.
     @Published public var theme: ThemeMode {
         didSet {
             defaults.set(theme.rawValue, forKey: Keys.theme)
@@ -149,17 +150,18 @@ public final class SettingsStore: ObservableObject {
     /// Called whenever a setting that affects the pomodoro engine changes.
     public var onFocusSettingsChange: (@MainActor () -> Void)?
 
-    @Published private var glassOpacityStorage: Double
+    @Published private var glassDarkeningStorage: Double
 
-    /// Opacity of the neutral tint drawn over the system glass in the macOS
-    /// appearance. 0 keeps the system material fully visible; 1 is solid.
-    public var glassOpacity: Double {
-        get { glassOpacityStorage }
+    /// Strength of the neutral dimming layer drawn over the system glass in
+    /// the macOS appearance. 0 leaves the system material untouched; 1 is the
+    /// maximum darkening.
+    public var glassDarkening: Double {
+        get { glassDarkeningStorage }
         set {
-            let clamped = Self.clampedGlassOpacity(newValue)
-            guard clamped != glassOpacityStorage else { return }
-            glassOpacityStorage = clamped
-            defaults.set(clamped, forKey: Keys.glassOpacity)
+            let clamped = Self.clampedGlassDarkening(newValue)
+            guard clamped != glassDarkeningStorage else { return }
+            glassDarkeningStorage = clamped
+            defaults.set(clamped, forKey: Keys.glassDarkening)
         }
     }
 
@@ -176,7 +178,8 @@ public final class SettingsStore: ObservableObject {
         static let focusPresets = "Bento.focusPresets"
         static let completionSound = "Bento.completionSound"
         static let showPanelOnLaunch = "Bento.showPanelOnLaunch"
-        static let glassOpacity = "Bento.glassOpacity"
+        static let glassDarkening = "Bento.glassDarkening"
+        static let legacyGlassOpacity = "Bento.glassOpacity"
         static let breakMinutes = "Bento.breakMinutes"
         static let longBreakMinutes = "Bento.longBreakMinutes"
         static let longBreakEvery = "Bento.longBreakEvery"
@@ -253,14 +256,20 @@ public final class SettingsStore: ObservableObject {
         self.autoStartFocus = defaults.object(forKey: Keys.autoStartFocus) as? Bool
             ?? false
 
-        let storedGlassOpacity = (defaults.object(forKey: Keys.glassOpacity) as? NSNumber)?
+        let storedGlassDarkening = (defaults.object(forKey: Keys.glassDarkening) as? NSNumber)?
             .doubleValue
-        let glassOpacity = Self.clampedGlassOpacity(
-            storedGlassOpacity ?? Self.defaultGlassOpacity
+        let legacyGlassOpacity = (defaults.object(forKey: Keys.legacyGlassOpacity) as? NSNumber)?
+            .doubleValue
+        // The old opacity carried the same 0...1 scale; on the new darkening
+        // control zero still means untouched glass and higher values dim it.
+        let glassDarkening = Self.clampedGlassDarkening(
+            storedGlassDarkening
+                ?? legacyGlassOpacity
+                ?? Self.defaultGlassDarkening
         )
-        self.glassOpacityStorage = glassOpacity
-        if storedGlassOpacity != glassOpacity {
-            defaults.set(glassOpacity, forKey: Keys.glassOpacity)
+        self.glassDarkeningStorage = glassDarkening
+        if storedGlassDarkening != glassDarkening {
+            defaults.set(glassDarkening, forKey: Keys.glassDarkening)
         }
     }
 
@@ -289,8 +298,8 @@ public final class SettingsStore: ObservableObject {
         min(max(cycles, minLongBreakEvery), maxLongBreakEvery)
     }
 
-    public static func clampedGlassOpacity(_ value: Double) -> Double {
-        guard value.isFinite else { return defaultGlassOpacity }
+    public static func clampedGlassDarkening(_ value: Double) -> Double {
+        guard value.isFinite else { return defaultGlassDarkening }
         return min(max(value, 0), 1)
     }
 }

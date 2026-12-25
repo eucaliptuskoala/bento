@@ -136,8 +136,8 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
         if settings.showPanelOnLaunch {
             failures.append("show panel on launch should default to false")
         }
-        if settings.glassOpacity != 0 {
-            failures.append("glass opacity should default to zero")
+        if abs(settings.glassDarkening - SettingsStore.defaultGlassDarkening) > 0.0001 {
+            failures.append("glass darkening should default to \(SettingsStore.defaultGlassDarkening)")
         }
         if settings.breakMinutes != 5
             || settings.longBreakMinutes != 15
@@ -161,25 +161,25 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
         settings.activeSettingsTab = .system
 
         settings.showPanelOnLaunch = true
-        settings.glassOpacity = 0.5
+        settings.glassDarkening = 0.5
         settings.appearance = .native
 
         let reloadedPreferences = SettingsStore(defaults: defaults)
         if !reloadedPreferences.showPanelOnLaunch {
             failures.append("show panel on launch did not persist")
         }
-        if abs(reloadedPreferences.glassOpacity - 0.5) > 0.0001 {
-            failures.append("glass opacity did not persist: \(reloadedPreferences.glassOpacity)")
+        if abs(reloadedPreferences.glassDarkening - 0.5) > 0.0001 {
+            failures.append("glass darkening did not persist: \(reloadedPreferences.glassDarkening)")
         }
         if reloadedPreferences.appearance != .native {
             failures.append("appearance did not persist: \(reloadedPreferences.appearance)")
         }
 
-        settings.glassOpacity = 2
-        if settings.glassOpacity != 1 {
-            failures.append("glass opacity was not clamped: \(settings.glassOpacity)")
+        settings.glassDarkening = 2
+        if settings.glassDarkening != 1 {
+            failures.append("glass darkening was not clamped: \(settings.glassDarkening)")
         }
-        settings.glassOpacity = 0
+        settings.glassDarkening = SettingsStore.defaultGlassDarkening
         settings.showPanelOnLaunch = false
         settings.appearance = .bento
 
@@ -276,15 +276,24 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
             failures.append("panel did not follow the dark theme")
         }
 
-        // Changing the surface style must not reset the selected theme.
+        // The native surface follows macOS and ignores the Bento theme override.
         let previousAppearance = settings.appearance
         settings.appearance = previousAppearance == .native ? .bento : .native
         RunLoop.main.run(until: Date().addingTimeInterval(0.2))
         if settings.theme != .dark {
             failures.append("style switch reset the theme")
         }
+        if NSApp.appearance != nil {
+            failures.append("native appearance kept the Bento theme override")
+        }
+        if controller.debugPanelAppearanceName != systemAppearance {
+            failures.append("native panel did not follow the system appearance")
+        }
         settings.appearance = previousAppearance
         RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        if NSApp.appearance?.name != .darkAqua {
+            failures.append("returning to Bento did not restore its theme")
+        }
 
         settings.theme = .system
         RunLoop.main.run(until: Date().addingTimeInterval(0.3))
@@ -714,8 +723,8 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
         if abs(controller.debugPopoverSize.height - PanelMetrics.settingsHeight) > 1 {
             failures.append("unexpected settings pane size: \(controller.debugPopoverSize)")
         }
-        if abs(PanelMetrics.settingsHeight - 392) > 0.5 {
-            failures.append("settings pane should be 392 points tall")
+        if abs(PanelMetrics.settingsHeight - 368) > 0.5 {
+            failures.append("settings pane should be 368 points tall")
         }
         checkPopoverGeometry(
             controller,
@@ -877,8 +886,11 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
             }
             let size = controller.debugPopoverSize
             let contentSize = controller.debugPopoverContentFrame?.size ?? .zero
-            if abs(size.width - 344) > 1 || abs(size.height - 392) > 1
-                || abs(contentSize.width - 344) > 1 || abs(contentSize.height - 392) > 1 {
+            let expectedWidth: CGFloat = 312
+            let expectedHeight: CGFloat = 368
+            if abs(size.width - expectedWidth) > 1 || abs(size.height - expectedHeight) > 1
+                || abs(contentSize.width - expectedWidth) > 1
+                || abs(contentSize.height - expectedHeight) > 1 {
                 failures.append("unexpected \(tab.rawValue) size: \(size), content \(contentSize)")
             }
             checkPopoverGeometry(

@@ -5,6 +5,12 @@ extension SettingsStore {
     func applyAppearance() {
         Theme.style = appearance == .native ? .native : .bento
 
+        guard appearance == .bento else {
+            // The native surface follows the system appearance, like the menu bar.
+            NSApplication.shared.appearance = nil
+            return
+        }
+
         switch theme {
         case .system:
             NSApplication.shared.appearance = nil

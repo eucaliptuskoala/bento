@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   release:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 30
 
     steps:
@@ -79,36 +79,39 @@ jobs:
 
           Requires macOS 14 Sonoma or newer. The build is universal (Apple Silicon and Intel).
 
-          ## What's new in 0.9.1
+          ## What's new in 0.9.2
 
-          Bento now speaks English and Russian. The interface follows the system language;
-          macOS per-app language is supported in **System Settings → General → Language &
-          Region → Applications**, and **Settings → system → Language** offers System,
-          English and Русский directly in the app. Dates and plurals follow the interface
-          language, not the region.
+          Bento's panel is now smaller (312 × 368 pt), and the macOS style has been rebuilt
+          around the menu bar's Liquid Glass instead of a warm paper tint.
+
+          ### Compact panel
+
+          - The default panel is 312 × 368 pt, grows up to 494 pt with USB devices and adds
+            56 pt for an in-panel notice; settings and the color pane use the same 368 pt
+            height.
+          - Spacing is tighter and the focus tick strip is a fixed 91-tick scale that matches
+            its scrub position.
+
+          ### macOS appearance and glass
+
+          - The macOS style always follows the system light/dark appearance, like the menu
+            bar; the System/light/dark picker now applies only to the Bento style.
+          - The popover uses clean system glass with no warm tint. The new glass darkening
+            slider dims it from clear (0%) to dark (100%).
+          - Toasts stay plain system glass, and controls remain flat in both styles.
+          - Existing glass opacity preferences migrate to the new darkening scale.
 
           ### Русский
 
-          Bento теперь говорит на английском и русском. Интерфейс следует языку системы;
-          язык приложения можно выбрать в **Системных настройках → Основные → Язык и
-          регион → Приложения** или прямо в Bento: **Настройки → система → Язык**.
-
-          - Переключатель языка в настройках с вариантами «Системный», English и Русский.
-          - Переведены панель, настройки, COLOR, меню, уведомления, ошибки и подписи
-            VoiceOver.
-          - Русские склонения: «1 устройство», «2 устройства», «5 устройств»; даты и
-            время следуют языку интерфейса, а не региону.
-          - Подписи проверены на 344 pt: длинные строки сокращены или перенесены без
-            потери смысла.
-
-          ### English
-
-          - A language picker in Settings with System, English and Русский.
-          - Panel, settings, COLOR, menus, notifications, errors and accessibility labels
-            are localized.
-          - Russian plurals use \`.stringsdict\`; dates and plurals follow the interface
-            language even when the region is different.
-          - Labels were reviewed at 344 pt for clipping.
+          - Панель стала компактнее: 312 × 368 pt, до 494 pt со списком USB-устройств и
+            +56 pt для уведомления; настройки и COLOR — 368 pt.
+          - Стиль macOS всегда следует светлой или тёмной теме системы, как меню-бар;
+            переключатель системной/светлой/тёмной темы теперь относится только к Bento.
+          - Стекло больше не тонируется тёплой бумагой: ползунок «Затемнение стекла»
+            затемняет чистое системное стекло от 0% до 100%.
+          - Тосты остаются чистым системным стеклом; элементы управления плоские в обоих
+            стилях.
+          - Прежняя настройка прозрачности стекла переносится в новую шкалу затемнения.
 
           ## Updates
 

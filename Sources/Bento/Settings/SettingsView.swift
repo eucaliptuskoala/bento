@@ -142,74 +142,78 @@ private struct AppearanceSection: View {
                     }
                 }
 
-                Text("Both use the theme below.")
+                Text(settings.appearance == .native
+                    ? "Follows the macOS appearance."
+                    : "Uses the theme below.")
                     .font(Typo.caption)
                     .foregroundStyle(Palette.secondary.opacity(0.8))
                     .padding(.top, 8)
 
                 if settings.appearance == .native {
                     Spacer().frame(height: 12)
-                    glassSlider
+                    glassDarkeningSlider
                 }
             }
 
-            Hairline()
+            if settings.appearance == .bento {
+                Hairline()
 
-            VStack(alignment: .leading, spacing: 0) {
-                SectionHeader("THEME")
-                Spacer().frame(height: 10)
+                VStack(alignment: .leading, spacing: 0) {
+                    SectionHeader("THEME")
+                    Spacer().frame(height: 10)
 
-                HStack(spacing: 8) {
-                    ForEach(ThemeMode.allCases) { mode in
-                        Chip(
-                            title: mode.title,
-                            isSelected: settings.theme == mode
-                        ) {
-                            settings.theme = mode
+                    HStack(spacing: 8) {
+                        ForEach(ThemeMode.allCases) { mode in
+                            Chip(
+                                title: mode.title,
+                                isSelected: settings.theme == mode
+                            ) {
+                                settings.theme = mode
+                            }
+                            .accessibilityLabel(L10n.format("%@ theme", mode.title))
                         }
-                        .accessibilityLabel(L10n.format("%@ theme", mode.title))
                     }
-                }
 
-                Text("System follows macOS. Light and dark apply to the whole app.")
-                    .font(Typo.caption)
-                    .foregroundStyle(Palette.secondary.opacity(0.8))
-                    .padding(.top, 8)
+                    Text("System follows macOS. Light and dark apply to the Bento style.")
+                        .font(Typo.caption)
+                        .foregroundStyle(Palette.secondary.opacity(0.8))
+                        .padding(.top, 8)
+                }
             }
         }
     }
 
-    private var glassSlider: some View {
+    private var glassDarkeningSlider: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("GLASS OPACITY")
+                Text("GLASS DARKENING")
                     .font(Typo.caption)
                     .foregroundStyle(Palette.secondary)
                 Spacer(minLength: 8)
-                Text("\(Int((settings.glassOpacity * 100).rounded()))%")
+                Text("\(Int((settings.glassDarkening * 100).rounded()))%")
                     .font(Typo.monoSmall)
                     .foregroundStyle(Palette.secondary)
             }
 
             Slider(
                 value: Binding(
-                    get: { settings.glassOpacity },
-                    set: { settings.glassOpacity = $0 }
+                    get: { settings.glassDarkening },
+                    set: { settings.glassDarkening = $0 }
                 ),
                 in: 0...1
             )
             .controlSize(.small)
             .tint(Palette.persimmon)
-            .accessibilityLabel(L10n.t("Glass opacity"))
+            .accessibilityLabel(L10n.t("Glass darkening"))
             .accessibilityValue(L10n.format(
                 "%lld percent",
-                Int((settings.glassOpacity * 100).rounded())
+                Int((settings.glassDarkening * 100).rounded())
             ))
 
             HStack {
                 Text("clear")
                 Spacer()
-                Text("solid")
+                Text("darker")
             }
             .font(Typo.caption)
             .foregroundStyle(Palette.secondary.opacity(0.7))

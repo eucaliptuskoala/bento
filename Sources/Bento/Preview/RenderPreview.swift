@@ -5,6 +5,10 @@ import SwiftUI
 @MainActor
 func renderPanelPreviews(to directory: String) {
     _ = NSApplication.shared
+    // `cacheDisplay` cannot capture the WindowServer-composited glass layer.
+    // Keep generated previews on the material fallback so CI artifacts stay
+    // readable; live captures are the visual check for Liquid Glass itself.
+    GlassSupport.disableLiquidGlass = true
 
     let directoryURL = URL(fileURLWithPath: directory, isDirectory: true)
     try? FileManager.default.createDirectory(at: directoryURL, withIntermediateDirectories: true)
@@ -55,8 +59,8 @@ func renderPanelPreviews(to directory: String) {
         AppModel.preview(.idle),
         scheme: .light,
         style: .native,
-        glassOpacity: 0.5,
-        to: directoryURL.appendingPathComponent("panel-native-tint.png")
+        glassDarkening: 0.5,
+        to: directoryURL.appendingPathComponent("panel-native-darkened.png")
     )
 
     renderPill(scheme: .light, to: directoryURL.appendingPathComponent("pill-light.png"))
@@ -164,13 +168,13 @@ private func renderSettingsPreviews(to directoryURL: URL) {
     func makeSettings(
         tab: SettingsTab,
         appearance: AppearanceMode = .bento,
-        glassOpacity: Double = 0
+        glassDarkening: Double? = nil
     ) -> SettingsStore {
         let settings = SettingsStore(defaults: defaults)
         settings.appearance = appearance
         settings.theme = .system
         settings.showPanelOnLaunch = false
-        settings.glassOpacity = glassOpacity
+        settings.glassDarkening = glassDarkening ?? SettingsStore.defaultGlassDarkening
         settings.focusPresets = SettingsStore.defaultPresets
         settings.completionSound = SettingsStore.defaultSoundName
         settings.activeSettingsTab = tab
@@ -197,7 +201,7 @@ private func renderSettingsPreviews(to directoryURL: URL) {
             onBack: {}
         )
         .environment(\.colorScheme, scheme)
-        .environment(\.glassOpacity, settings.glassOpacity)
+        .environment(\.glassDarkening, settings.glassDarkening)
 
         let content: AnyView
         if style == .native {
@@ -246,7 +250,7 @@ private func renderSettingsPreviews(to directoryURL: URL) {
         name: "settings-focus.png"
     )
     renderSettings(
-        makeSettings(tab: .appearance, appearance: .native, glassOpacity: 0.35),
+        makeSettings(tab: .appearance, appearance: .native, glassDarkening: 0.35),
         scheme: .light,
         style: .native,
         name: "settings-native.png"
@@ -401,12 +405,13 @@ private func render(
     _ model: AppModel,
     scheme: ColorScheme,
     style: ThemeStyle = .bento,
-    glassOpacity: Double = 0,
+    glassDarkening: Double? = nil,
     to url: URL
 ) {
     Theme.style = style
     let appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
     NSApp.appearance = appearance
+    let darkening = glassDarkening ?? SettingsStore.defaultGlassDarkening
 
     let size = NSSize(
         width: PanelMetrics.width,
@@ -414,7 +419,7 @@ private func render(
     )
     let panel = PanelView(model: model)
         .environment(\.colorScheme, scheme)
-        .environment(\.glassOpacity, glassOpacity)
+        .environment(\.glassDarkening, darkening)
 
     let content: AnyView
     if style == .native {

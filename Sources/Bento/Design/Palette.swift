@@ -24,10 +24,19 @@ enum Palette {
         themed(native: .separatorColor, light: 0xE4DFD4, dark: 0x2B2925)
     }
 
-    /// Neutral tint drawn over the system glass in the macOS appearance.
-    /// At zero opacity the system material shows through unchanged.
-    static var glassTint: Color {
-        Color(nsColor: .windowBackgroundColor)
+    /// Neutral dimming layer drawn over the system glass in the macOS
+    /// appearance. Light mode keeps a lower ceiling so semantic label colors
+    /// retain contrast; dark mode can absorb more darkening.
+    static var glassDimming: Color {
+        Color(nsColor: NSColor(name: nil) { appearance in
+            let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            return NSColor(
+                srgbRed: 0,
+                green: 0,
+                blue: 0,
+                alpha: isDark ? 0.55 : 0.35
+            )
+        })
     }
 
     /// Translucent in native so cards read as glass instead of opaque tiles.

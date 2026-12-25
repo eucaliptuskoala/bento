@@ -24,13 +24,14 @@ Bento merges four small utilities into a single compact panel:
 - **Color** — a screen color picker with five copy formats, a named palette library,
   swatch export, color harmonies and a WCAG text-contrast checker.
 
-The panel starts at 344×392 when no USB devices are connected, grows with the device list
-up to 344×518, adds 58 points for an in-panel notice and then scrolls. The default visual
+The panel starts at 312×368 when no USB devices are connected, grows with the device list
+up to 312×494, adds 56 points for an in-panel notice and then scrolls. The default visual
 language is paper and ink: warm neutrals, hairline rules, ultralight timer digits and one
-persimmon accent. An optional macOS appearance drops the paper and lets the popover's
-Liquid Glass surface show through, while keeping Bento's own controls and layout. Either
-style can follow the system light/dark setting or be forced to light or dark, and the
-macOS style has a glass opacity slider for a clearer or more solid surface.
+persimmon accent. An optional macOS style drops the paper and lets the popover's Liquid
+Glass surface show through untouched, with a **glass darkening** slider that dims it from
+clear to dark; controls stay flat in both styles. The Bento style can follow the
+system light/dark setting or be forced to light or dark, while the macOS style always
+follows macOS like the menu bar.
 
 ## Screens
 
@@ -157,17 +158,18 @@ uploads the app and rendered previews on every push and pull request.
   **Settings → system → Updates**.
 - Click the gear in the panel footer (or right-click the menu bar icon → Settings…) to
   open settings; the power icon quits. Settings replace the panel inside the same popover
-  and use a fixed 392 px height, matching the empty panel. They are split into **system**,
+  and use a fixed 368 px height, matching the empty panel. They are split into **system**,
   **appearance** and **focus timer** tabs. The **system** tab holds launch at login, show
   panel on launch, the notification hint and updates; **appearance** holds the macOS/Bento
-  style, the system/light/dark theme and the macOS glass opacity; **focus timer** holds the
-  three presets, short and long break lengths, the long-break cadence, auto-start focus and
-  the completion sound. `macOS` uses the native popover glass and system
-  colors but keeps Bento's controls; `Bento` paints the paper theme. Sound choices are the
-  built-in macOS sounds; Glass is the default.
-- **Theme** in Settings → appearance follows macOS by default. Choosing **light** or
-  **dark** forces that appearance for every Bento window — panel, settings, color picker,
-  toast and the Sparkle update window — and persists across launches.
+  style, the Bento theme and the macOS glass darkening; **focus timer** holds the three presets,
+  short and long break lengths, the long-break cadence, auto-start focus and the completion
+  sound. `macOS` uses the native popover glass and system colors with a neutral glass
+  darkening slider; `Bento` paints the paper theme. Sound choices are the built-in macOS sounds;
+  Glass is the default.
+- **Theme** in Settings → appearance follows macOS by default and applies to the **Bento**
+  style. Choosing **light** or **dark** forces that appearance for Bento's panel, settings,
+  color picker, toasts and the Sparkle update window, and persists across launches. The
+  macOS style always follows the system appearance.
 - **Launch at login** registers Bento with macOS Login Items. If macOS asks for approval,
   the setting shows an **open login items** link to System Settings → General → Login Items.
 - **Show panel on launch** is off by default, so Bento starts quietly in the menu bar.
@@ -178,7 +180,7 @@ uploads the app and rendered previews on every push and pull request.
 
 ### Color
 
-Click the eyedropper in the panel footer to open the 344 × 392 pt COLOR pane.
+Click the eyedropper in the panel footer to open the 312 × 368 pt COLOR pane.
 
 - **pick**: sample a pixel with the loupe or enter a HEX value and press Return. Click a
   chip to copy HEX, CSS `rgb()` or `hsl()`, a SwiftUI `Color(.sRGB, …)` snippet or an AppKit
@@ -225,7 +227,7 @@ for manual diagnostics.
 
 The self-test is the GUI-level complement to the unit tests. It covers the 1–120 minute
 clamp, break lengths and long-break selection, extend, awake until, settings persistence
-(including appearance, glass opacity, show-panel and break settings), live appearance
+(including appearance, Bento theme, glass darkening, show-panel and break settings), live appearance
 switching, USB volume matching and ejection, the notice banner and toast fallbacks, the
 settings pane, all three color tabs, popover geometry across pane changes and adaptive panel
 height. It also checks the five clipboard formats, persistence of a named pin, the native
@@ -245,10 +247,10 @@ bash scripts/package.sh
 ```
 
 This builds a universal release bundle and writes both
-`build/dist/Bento-0.9.1.zip` and `build/dist/Bento-0.9.1.dmg`. The DMG contains Bento
+`build/dist/Bento-0.9.2.zip` and `build/dist/Bento-0.9.2.dmg`. The DMG contains Bento
 and an Applications shortcut for drag-to-install.
 
-Pushing a tag like `v0.9.1` runs the release workflow: it checks that the tag matches
+Pushing a tag like `v0.9.2` runs the release workflow: it checks that the tag matches
 `Info.plist`, runs the unit tests and GUI self-test, rebuilds both artifacts, generates
 a signed `appcast.xml`, writes `SHA256SUMS.txt` and publishes a GitHub Release. The
 workflow uses ad-hoc signing; see the Gatekeeper note below.
@@ -283,9 +285,9 @@ open /Applications/Bento.app
 - Color picker with five copy formats, pins and recents, palette export, harmonies, WCAG
   text contrast, `⌃⌥C` from anywhere and automatic HEX copy — working.
 - Settings pane inside the popover (system, appearance and focus timer tabs; macOS/Bento
-  appearance, system/light/dark theme, glass opacity, preset slots, break lengths,
-  long-break cadence, auto-start focus, completion sound, launch at login, show panel on
-  launch, updates) — working and persisted in `UserDefaults`; the pane scrolls at 392 px.
+  style, Bento theme, glass darkening, preset slots, break lengths, long-break cadence,
+  auto-start focus, completion sound, launch at login, show panel on launch, updates) —
+  working and persisted in `UserDefaults`; the pane scrolls at 368 px.
 - Adaptive panel height, compact USB empty state, Space-change dismissal and status icon
   anchoring — working.
 - System notifications are wired with an in-panel banner and menu-bar toast fallback when

@@ -13,7 +13,7 @@ criteria are met.
 - Ad-hoc signing; GitHub Releases with DMG/ZIP and Sparkle updates.
 - No new runtime dependencies; macOS 14 or newer.
 - No telemetry. The only network request is the Sparkle update check.
-- Keep the paper-and-ink identity and the 344 × 392 pt panel.
+- Keep the paper-and-ink identity and the 312 × 368 pt panel.
 
 ## Definition of done for 1.0
 
@@ -47,7 +47,7 @@ Work:
   accessibility labels, notifications, menus and errors.
 - Handle Russian plurals with `.stringsdict` (1 минута / 2 минуты / 5 минут) and
   locale-aware dates (“до завтра 18:00”).
-- Review text expansion at 344 pt: shorten Russian labels where needed; adjust layouts
+- Review text expansion at 312 pt: shorten Russian labels where needed; adjust layouts
   only where the meaning is lost.
 - Add a localization completeness test: every key exists in both languages and format
   specifiers match.
@@ -69,7 +69,31 @@ Acceptance:
 If a later usability fix changes labels or layout, update both language files in the same
 change.
 
-### 0.9.2 — Custom hotkeys, onboarding and reset
+### 0.9.2 — Compact panel and menu-bar glass
+
+**Goal:** tighten the panel and make the macOS style a true darkenable glass surface that
+follows the menu bar.
+
+Work:
+
+- Shrink the panel to 312 × 368 pt, max 494 pt, notice +56 pt, settings and color 368 pt;
+  tighten spacing and use a fixed 91-tick scrub scale.
+- Make the macOS style always follow the system appearance; keep System/light/dark only
+  for Bento.
+- Remove the warm paper tint from native glass. Replace glass opacity with a neutral glass
+  darkening slider (0% clear, 100% maximum darkening) and clean, untinted toasts.
+- Migrate existing glass opacity preferences to the new darkening scale.
+- Update localization, tests, previews and docs for the compact layout and glass model.
+
+Acceptance:
+
+- Panel, settings and color panes use the compact geometry without clipping in English
+  or Russian.
+- Native glass follows macOS appearance and darkens without a paper underlay.
+- Toasts stay clean system glass; controls stay flat in both styles.
+- `swift test` and `--self-test` pass in both languages.
+
+### 0.9.3 — Custom hotkeys, onboarding and reset
 
 **Goal:** make Bento controllable without the mouse and understandable on first launch.
 
@@ -94,7 +118,7 @@ Acceptance:
 - Reset returns the app to a true first-run state.
 - Every new string exists in English and Russian.
 
-### 0.9.3 — Accessibility, beta channel, 1.0 beta
+### 0.9.4 — Accessibility, beta channel, 1.0 beta
 
 **Goal:** prove that 1.0 works for keyboard and VoiceOver users, and dogfood it before the
 final tag.
@@ -130,7 +154,7 @@ Only fixes and documentation. No new features.
 
 - Clean install and upgrade from 0.9.x on macOS 14 and current macOS, Intel and Apple
   Silicon.
-- Both surface styles and all three themes; settings at 392 pt with long Russian labels.
+- Both surface styles, Bento's three themes; settings at 368 pt with long Russian labels.
 - Verify notifications and the login item survive an ad-hoc update (the signature changes).
 - Triage any concrete usability feedback received during the beta; fix what is safe, list
   the rest as known issues.

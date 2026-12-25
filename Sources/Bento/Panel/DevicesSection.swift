@@ -5,7 +5,7 @@ struct DevicesSection: View {
     let model: AppModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 9) {
             header
 
             if model.usb.devices.isEmpty {

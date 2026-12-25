@@ -44,33 +44,33 @@ struct PanelView: View {
         VStack(alignment: .leading, spacing: 0) {
             FocusSection(engine: model.pomodoro, settings: model.settings)
 
-            Spacer().frame(height: 14)
+            Spacer().frame(height: 12)
             Hairline()
-            Spacer().frame(height: 14)
+            Spacer().frame(height: 12)
 
             AwakeSection(awake: model.awake)
 
-            Spacer().frame(height: 14)
+            Spacer().frame(height: 12)
             Hairline()
-            Spacer().frame(height: 14)
+            Spacer().frame(height: 12)
 
             DevicesSection(model: model)
 
             if let notice = model.notice {
-                Spacer().frame(height: 10)
+                Spacer().frame(height: 8)
                 PanelNoticeBanner(notice: notice) {
                     model.clearNotice()
                 }
             }
 
-            Spacer(minLength: 10)
+            Spacer(minLength: 8)
 
             FooterView(
                 onOpenSettings: onOpenSettings,
                 onOpenColor: onOpenColor
             )
         }
-        .padding(16)
+        .padding(PanelMetrics.padding)
         .frame(
             width: PanelMetrics.width,
             height: PanelMetrics.panelHeight(for: model),

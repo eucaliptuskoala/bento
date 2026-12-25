@@ -22,7 +22,7 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertEqual(store.completionSound, "Glass")
         XCTAssertEqual(store.activePresetSlot, 0)
         XCTAssertFalse(store.showPanelOnLaunch)
-        XCTAssertEqual(store.glassOpacity, 0)
+        XCTAssertEqual(store.glassDarkening, SettingsStore.defaultGlassDarkening)
         XCTAssertEqual(store.breakMinutes, 5)
         XCTAssertEqual(store.longBreakMinutes, 15)
         XCTAssertEqual(store.longBreakEvery, 4)
@@ -39,7 +39,7 @@ final class SettingsStoreTests: XCTestCase {
         store.appearance = .native
         store.theme = .dark
         store.showPanelOnLaunch = true
-        store.glassOpacity = 0.4
+        store.glassDarkening = 0.4
 
         let reloaded = SettingsStore(defaults: defaults)
         XCTAssertEqual(reloaded.focusPresets, [4, 8, 12])
@@ -47,7 +47,7 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertEqual(reloaded.appearance, .native)
         XCTAssertEqual(reloaded.theme, .dark)
         XCTAssertTrue(reloaded.showPanelOnLaunch)
-        XCTAssertEqual(reloaded.glassOpacity, 0.4, accuracy: 0.0001)
+        XCTAssertEqual(reloaded.glassDarkening, 0.4, accuracy: 0.0001)
     }
 
     func testSanitizeFillsAndClampsPresets() {
@@ -198,30 +198,56 @@ final class SettingsStoreTests: XCTestCase {
         }
     }
 
-    func testGlassOpacityIsClampedAndPersisted() {
+    func testGlassDarkeningIsClampedAndPersisted() {
         let (defaults, name) = makeDefaults()
         defer { defaults.removePersistentDomain(forName: name) }
 
         let store = SettingsStore(defaults: defaults)
-        store.glassOpacity = -1
-        XCTAssertEqual(store.glassOpacity, 0)
+        store.glassDarkening = -1
+        XCTAssertEqual(store.glassDarkening, 0)
 
-        store.glassOpacity = 2
-        XCTAssertEqual(store.glassOpacity, 1)
+        store.glassDarkening = 2
+        XCTAssertEqual(store.glassDarkening, 1)
 
-        store.glassOpacity = 0.35
-        XCTAssertEqual(SettingsStore(defaults: defaults).glassOpacity, 0.35, accuracy: 0.0001)
+        store.glassDarkening = 0.35
+        XCTAssertEqual(
+            SettingsStore(defaults: defaults).glassDarkening,
+            0.35,
+            accuracy: 0.0001
+        )
     }
 
-    func testStoredGlassOpacityIsClamped() {
+    func testStoredGlassDarkeningIsClamped() {
         let (defaults, name) = makeDefaults()
         defer { defaults.removePersistentDomain(forName: name) }
 
-        defaults.set(4.5, forKey: "Bento.glassOpacity")
+        defaults.set(4.5, forKey: "Bento.glassDarkening")
 
         let store = SettingsStore(defaults: defaults)
-        XCTAssertEqual(store.glassOpacity, 1)
-        XCTAssertEqual(defaults.double(forKey: "Bento.glassOpacity"), 1, accuracy: 0.0001)
+        XCTAssertEqual(store.glassDarkening, 1)
+        XCTAssertEqual(defaults.double(forKey: "Bento.glassDarkening"), 1, accuracy: 0.0001)
+    }
+
+    func testLegacyGlassOpacityMigratesToDarkening() {
+        let (positiveDefaults, positiveName) = makeDefaults()
+        defer { positiveDefaults.removePersistentDomain(forName: positiveName) }
+        positiveDefaults.set(0.4, forKey: "Bento.glassOpacity")
+
+        XCTAssertEqual(
+            SettingsStore(defaults: positiveDefaults).glassDarkening,
+            0.4,
+            accuracy: 0.0001
+        )
+
+        let (zeroDefaults, zeroName) = makeDefaults()
+        defer { zeroDefaults.removePersistentDomain(forName: zeroName) }
+        zeroDefaults.set(0, forKey: "Bento.glassOpacity")
+
+        XCTAssertEqual(
+            SettingsStore(defaults: zeroDefaults).glassDarkening,
+            SettingsStore.defaultGlassDarkening,
+            accuracy: 0.0001
+        )
     }
 
     func testBreakSettingsPersist() {

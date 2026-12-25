@@ -35,7 +35,7 @@ final class PanelMetricsTests: XCTestCase {
         let model = makeModel(devices: [])
 
         XCTAssertEqual(PanelMetrics.deviceListHeight(for: model), 40)
-        XCTAssertEqual(PanelMetrics.panelHeight(for: model), 392)
+        XCTAssertEqual(PanelMetrics.panelHeight(for: model), 368)
         XCTAssertFalse(PanelMetrics.devicesNeedScrolling(model))
     }
 
@@ -44,7 +44,7 @@ final class PanelMetricsTests: XCTestCase {
 
         XCTAssertEqual(PanelMetrics.rawDeviceListHeight(for: model), 50)
         XCTAssertEqual(PanelMetrics.deviceListHeight(for: model), 50)
-        XCTAssertEqual(PanelMetrics.panelHeight(for: model), 402)
+        XCTAssertEqual(PanelMetrics.panelHeight(for: model), 378)
         XCTAssertFalse(PanelMetrics.devicesNeedScrolling(model))
     }
 
@@ -52,7 +52,7 @@ final class PanelMetricsTests: XCTestCase {
         let model = makeModel(devices: [device("one"), device("two")])
 
         XCTAssertEqual(PanelMetrics.rawDeviceListHeight(for: model), 88.5)
-        XCTAssertEqual(PanelMetrics.panelHeight(for: model), 440.5, accuracy: 0.001)
+        XCTAssertEqual(PanelMetrics.panelHeight(for: model), 416.5, accuracy: 0.001)
     }
 
     func testListStopsGrowingAtTheMaximumHeight() {
@@ -61,7 +61,7 @@ final class PanelMetricsTests: XCTestCase {
 
         XCTAssertEqual(PanelMetrics.rawDeviceListHeight(for: model), 204)
         XCTAssertEqual(PanelMetrics.deviceListHeight(for: model), 166)
-        XCTAssertEqual(PanelMetrics.panelHeight(for: model), 518)
+        XCTAssertEqual(PanelMetrics.panelHeight(for: model), 494)
         XCTAssertTrue(PanelMetrics.devicesNeedScrolling(model))
     }
 
@@ -105,7 +105,7 @@ final class PanelMetricsTests: XCTestCase {
         let model = makeModel(devices: [hub], expanded: ["hub", "child"])
         // 12 padding + hub 38 + child 38 + details (2*14 + 1*3 + 8)
         XCTAssertEqual(PanelMetrics.rawDeviceListHeight(for: model), 127)
-        XCTAssertEqual(PanelMetrics.panelHeight(for: model), 479)
+        XCTAssertEqual(PanelMetrics.panelHeight(for: model), 455)
     }
 
     func testPanelNoticeAddsItsHeight() {

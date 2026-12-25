@@ -7,7 +7,10 @@ final class ColorToastController {
     private var panel: NSPanel?
     private var hideTask: Task<Void, Never>?
 
-    func show(color: BentoColor, near button: NSStatusBarButton?) {
+    func show(
+        color: BentoColor,
+        near button: NSStatusBarButton?
+    ) {
         hide()
 
         let size = NSSize(width: 184, height: 50)
@@ -110,21 +113,12 @@ private struct ColorToastView: View {
         }
         .padding(.horizontal, 10)
         .frame(width: 184, height: 50)
-        .background(toastBackground)
+        .background(
+            BentoGlassSurface(cornerRadius: 11)
+        )
         .overlay(
             RoundedRectangle(cornerRadius: 11, style: .continuous)
                 .stroke(Palette.hairline, lineWidth: 0.5)
         )
-    }
-
-    @ViewBuilder
-    private var toastBackground: some View {
-        if Theme.style == .native {
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                .fill(.ultraThinMaterial)
-        } else {
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                .fill(Palette.card)
-        }
     }
 }

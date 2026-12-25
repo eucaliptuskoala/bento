@@ -61,9 +61,13 @@ struct PaneHostView: View {
             }
         }
         // Palette and Typography are global statics, so rebuild the subtree
-        // whenever the visual style or theme can change.
-        .environment(\.glassOpacity, settings.glassOpacity)
-        .id(VisualIdentity(style: settings.appearance, theme: settings.theme))
+        // whenever the visual style or Bento theme can change. The native
+        // style always follows the system appearance.
+        .environment(\.glassDarkening, settings.glassDarkening)
+        .id(VisualIdentity(
+            style: settings.appearance,
+            theme: settings.appearance == .bento ? settings.theme : .system
+        ))
     }
 }
 
@@ -324,7 +328,10 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
                 }
             }
         } else {
-            noticeToast.show(notice: notice, anchor: noticeAnchor)
+            noticeToast.show(
+                notice: notice,
+                anchor: noticeAnchor
+            )
         }
     }
 
@@ -460,7 +467,10 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             self.chooseColor(color)
 
             if case .hotkey = source {
-                self.toast.show(color: color, near: self.statusItem.button)
+                self.toast.show(
+                    color: color,
+                    near: self.statusItem.button
+                )
                 self.restoreFocus(to: previousApp)
             }
         }

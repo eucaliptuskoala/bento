@@ -32,7 +32,7 @@ struct FocusSection: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 9) {
             SectionHeader(
                 engine.phaseTitle,
                 trailing: engine.phase == .breakTime

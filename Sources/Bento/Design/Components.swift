@@ -86,6 +86,7 @@ struct ActionIcon: View {
 struct Chip: View {
     let title: String
     let isSelected: Bool
+    var horizontalPadding: CGFloat = 8
     let action: () -> Void
 
     @StateObject private var hover = HoverState()
@@ -96,7 +97,7 @@ struct Chip: View {
                 .font(Typo.small)
                 .monospacedDigit()
                 .foregroundStyle(isSelected ? Palette.matcha : (hover.isHovering ? Palette.ink : Palette.secondary))
-                .padding(.horizontal, 8)
+                .padding(.horizontal, horizontalPadding)
                 .padding(.vertical, 4)
                 .background(
                     Capsule()

@@ -9,7 +9,10 @@ final class NoticeToastController {
     private var panel: NSPanel?
     private var hideTask: Task<Void, Never>?
 
-    func show(notice: PanelNotice, anchor: NSRect) {
+    func show(
+        notice: PanelNotice,
+        anchor: NSRect
+    ) {
         hide()
 
         let size = NSSize(width: 272, height: 58)
@@ -110,21 +113,12 @@ private struct NoticeToastView: View {
         }
         .padding(.horizontal, 10)
         .frame(width: 272, height: 58)
-        .background(toastBackground)
+        .background(
+            BentoGlassSurface(cornerRadius: 11)
+        )
         .overlay(
             RoundedRectangle(cornerRadius: 11, style: .continuous)
                 .stroke(Palette.hairline, lineWidth: 0.5)
         )
-    }
-
-    @ViewBuilder
-    private var toastBackground: some View {
-        if Theme.style == .native {
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                .fill(.ultraThinMaterial)
-        } else {
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                .fill(Palette.card)
-        }
     }
 }

@@ -37,7 +37,7 @@ struct SettingsPaneView: View {
             .frame(maxHeight: .infinity)
             .scrollBounceBehavior(.basedOnSize)
         }
-        .padding(16)
+        .padding(PanelMetrics.padding)
         .frame(
             width: PanelMetrics.width,
             height: PanelMetrics.settingsHeight,

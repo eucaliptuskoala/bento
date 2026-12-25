@@ -1,24 +1,26 @@
 import SwiftUI
 
-private struct GlassOpacityKey: EnvironmentKey {
+private struct GlassDarkeningKey: EnvironmentKey {
     static let defaultValue: Double = 0
 }
 
 extension EnvironmentValues {
-    /// Opacity of the neutral tint drawn over the macOS popover glass.
-    var glassOpacity: Double {
-        get { self[GlassOpacityKey.self] }
-        set { self[GlassOpacityKey.self] = newValue }
+    /// Strength of the neutral dimming layer drawn over the system glass in
+    /// the macOS appearance. 0 leaves the system material untouched; 1 is the
+    /// maximum darkening.
+    var glassDarkening: Double {
+        get { self[GlassDarkeningKey.self] }
+        set { self[GlassDarkeningKey.self] = newValue }
     }
 }
 
 struct BentoSurface: View {
-    @Environment(\.glassOpacity) private var glassOpacity
+    @Environment(\.glassDarkening) private var glassDarkening
 
     var body: some View {
         switch Theme.style {
         case .native:
-            Palette.glassTint.opacity(glassOpacity)
+            Palette.glassDimming.opacity(glassDarkening)
         case .bento:
             Palette.paper
         }

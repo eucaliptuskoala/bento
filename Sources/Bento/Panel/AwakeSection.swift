@@ -26,7 +26,7 @@ struct AwakeSection: View {
     @StateObject private var editor = AwakeUntilEditor()
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 9) {
             SectionHeader("AWAKE", trailing: awake.isOn ? awake.statusText : nil)
 
             HStack(spacing: 12) {

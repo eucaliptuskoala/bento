@@ -67,7 +67,7 @@ struct ColorPaneView: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(16)
+        .padding(PanelMetrics.padding)
         .frame(
             width: PanelMetrics.width,
             height: PanelMetrics.colorHeight,
@@ -136,7 +136,11 @@ struct ColorPaneView: View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 2) {
                 ForEach(ColorCopyFormat.allCases, id: \.self) { format in
-                    Chip(title: format.rawValue, isSelected: state.format == format) {
+                    Chip(
+                        title: format.rawValue,
+                        isSelected: state.format == format,
+                        horizontalPadding: 4
+                    ) {
                         guard model.current != nil else { return }
                         onCopy(format)
                         feedback.flash()
