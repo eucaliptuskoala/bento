@@ -48,4 +48,11 @@ public enum LanguagePreference {
         }
         defaults.synchronize()
     }
+
+    /// Removes the interface-language override so the next launch follows macOS.
+    public static func reset(in defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: defaultsKey)
+        defaults.removeObject(forKey: appleLanguagesKey)
+        defaults.synchronize()
+    }
 }

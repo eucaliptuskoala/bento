@@ -7,6 +7,8 @@ struct SettingsView: View {
     let loginItem: LoginItemModel?
     let updater: UpdaterSettingsModel?
     @ObservedObject var notifications: NotificationService
+    var onOpenSetup: () -> Void = {}
+    var onResetBento: () -> Void = {}
 
     var body: some View {
         switch settings.activeSettingsTab {
@@ -15,7 +17,13 @@ struct SettingsView: View {
                 GeneralSettingsSection(settings: settings, loginItem: loginItem)
 
                 Hairline()
-                LanguageSettingsSection()
+                ModulesSettingsSection(settings: settings)
+
+                Hairline()
+                HotKeysSettingsSection(settings: settings)
+
+                Hairline()
+                LanguageSettingsSection(defaults: settings.defaults)
 
                 if notifications.isDenied {
                     NotificationDeniedHint(notifications: notifications)
@@ -25,6 +33,12 @@ struct SettingsView: View {
                     Hairline()
                     UpdatesSettingsSection(updater: updater)
                 }
+
+                Hairline()
+                SetupSettingsSection(onOpenSetup: onOpenSetup)
+
+                Hairline()
+                ResetSettingsSection(onResetBento: onResetBento)
             }
         case .appearance:
             AppearanceSection(settings: settings)
@@ -93,8 +107,278 @@ private struct GeneralSettingsSection: View {
     }
 }
 
+private struct ModulesSettingsSection: View {
+    @ObservedObject var settings: SettingsStore
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SectionHeader("MODULES")
+            Spacer().frame(height: 10)
+
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(AppFeature.allCases) { feature in
+                    HStack(alignment: .top, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(L10n.t(feature.title))
+                                .font(Typo.body)
+                                .foregroundStyle(Palette.ink)
+                            Text(L10n.t(feature.summary))
+                                .font(Typo.caption)
+                                .foregroundStyle(Palette.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+
+                        Spacer(minLength: 8)
+
+                        Toggle("", isOn: Binding(
+                            get: { settings.isFeatureEnabled(feature) },
+                            set: { _ = settings.setFeature(feature, enabled: $0) }
+                        ))
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                        .controlSize(.small)
+                        .tint(Palette.persimmon)
+                        .disabled(isOnlyEnabled(feature))
+                        .accessibilityLabel(L10n.format(
+                            "featureToggleLabel",
+                            L10n.t(feature.title)
+                        ))
+                    }
+                }
+            }
+
+            Spacer().frame(height: 8)
+            Text("At least one module stays on.")
+                .font(Typo.caption)
+                .foregroundStyle(Palette.secondary.opacity(0.8))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func isOnlyEnabled(_ feature: AppFeature) -> Bool {
+        settings.isFeatureEnabled(feature) && settings.enabledFeatures.count <= 1
+    }
+}
+
+private struct HotKeysSettingsSection: View {
+    @ObservedObject var settings: SettingsStore
+    @StateObject private var recorder = HotKeyRecorderController()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SectionHeader("HOTKEYS")
+            Spacer().frame(height: 10)
+
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(HotKeyAction.allCases) { action in
+                    HotKeyRecorderRow(
+                        action: action,
+                        settings: settings,
+                        recorder: recorder
+                    )
+                }
+            }
+
+            Spacer().frame(height: 8)
+            Text("Shortcuts work system-wide. Delete clears a shortcut while recording.")
+                .font(Typo.caption)
+                .foregroundStyle(Palette.secondary.opacity(0.8))
+                .fixedSize(horizontal: false, vertical: true)
+
+            Spacer().frame(height: 10)
+            ActionText(title: "reset to defaults", color: Palette.persimmon) {
+                recorder.cancel()
+                recorder.clearMessage()
+                settings.resetHotKeys()
+            }
+        }
+    }
+}
+
+private struct HotKeyRecorderRow: View {
+    let action: HotKeyAction
+    @ObservedObject var settings: SettingsStore
+    @ObservedObject var recorder: HotKeyRecorderController
+
+    private var shortcut: HotKeyShortcut? {
+        settings.hotKey(for: action)
+    }
+
+    private var isAvailable: Bool {
+        action.isAvailable(in: settings.enabledFeatures)
+    }
+
+    private var isRecording: Bool {
+        recorder.isRecording(action)
+    }
+
+    private var displayText: String {
+        if isRecording {
+            return L10n.t("press keys…")
+        }
+        guard let shortcut else {
+            return L10n.t("Not set")
+        }
+        return HotKeyDisplay.string(for: shortcut)
+    }
+
+    private var failureMessage: String? {
+        if let message = recorder.message(for: action) {
+            return message
+        }
+        if settings.hotKeyRegistrationFailures.contains(action) {
+            return L10n.t("macOS could not register this shortcut. Another app may be using it.")
+        }
+        return nil
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .center, spacing: 8) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(L10n.t(action.title))
+                        .font(Typo.body)
+                        .foregroundStyle(isAvailable ? Palette.ink : Palette.secondary)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let feature = action.requiredFeature,
+                       !settings.isFeatureEnabled(feature) {
+                        Text(L10n.format("featureOffNote", L10n.t(feature.title)))
+                            .font(Typo.caption)
+                            .foregroundStyle(Palette.secondary.opacity(0.8))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .layoutPriority(1)
+
+                if shortcut != nil {
+                    ActionText(
+                        title: "clear shortcut",
+                        color: isAvailable ? Palette.secondary : Palette.secondary.opacity(0.35)
+                    ) {
+                        recorder.clearShortcut(for: action, settings: settings)
+                    }
+                    .fixedSize()
+                    .disabled(!isAvailable)
+                    .help(L10n.format(
+                        "Clear shortcut for %@",
+                        L10n.t(action.title)
+                    ))
+                    .accessibilityLabel(L10n.format(
+                        "Clear shortcut for %@",
+                        L10n.t(action.title)
+                    ))
+                }
+
+                Button {
+                    recorder.toggle(action: action, settings: settings)
+                } label: {
+                    Text(displayText)
+                        .font(Typo.monoSmall)
+                        .foregroundStyle(
+                            isRecording
+                                ? Palette.persimmon
+                                : (shortcut == nil || !isAvailable ? Palette.secondary : Palette.ink)
+                        )
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .frame(width: 92, height: 24)
+                        .background(
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .fill(
+                                    isRecording
+                                        ? Palette.selection
+                                        : Palette.card
+                                )
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .stroke(
+                                    isRecording
+                                        ? Palette.persimmon.opacity(0.6)
+                                        : Palette.hairline,
+                                    lineWidth: 0.5
+                                )
+                        )
+                        .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .disabled(!isAvailable && !isRecording)
+                .help(L10n.format("Record shortcut for %@", L10n.t(action.title)))
+                .accessibilityLabel(L10n.format(
+                    "Record shortcut for %@",
+                    L10n.t(action.title)
+                ))
+                .accessibilityValue(displayText)
+            }
+
+            if let failureMessage {
+                Text(failureMessage)
+                    .font(Typo.caption)
+                    .foregroundStyle(Palette.persimmon)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .onChange(of: settings.hotKeyBindings) { _, _ in
+            recorder.clearMessage()
+        }
+        .onDisappear {
+            if isRecording {
+                recorder.cancel()
+            }
+        }
+    }
+}
+
+private struct SetupSettingsSection: View {
+    let onOpenSetup: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SectionHeader("SETUP")
+            Spacer().frame(height: 10)
+
+            Text("Choose modules, review shortcuts and allow notifications.")
+                .font(Typo.caption)
+                .foregroundStyle(Palette.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Spacer().frame(height: 10)
+            ActionText(title: "open setup", color: Palette.persimmon) {
+                onOpenSetup()
+            }
+        }
+    }
+}
+
+private struct ResetSettingsSection: View {
+    let onResetBento: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SectionHeader("RESET")
+            Spacer().frame(height: 10)
+
+            Text("Clears settings, colors and shortcuts, turns off launch at login and stops timers.")
+                .font(Typo.caption)
+                .foregroundStyle(Palette.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Spacer().frame(height: 10)
+            ActionText(title: "Reset Bento…", color: Palette.persimmon) {
+                onResetBento()
+            }
+        }
+    }
+}
+
 private struct LanguageSettingsSection: View {
-    @StateObject private var language = LanguageSettingsModel()
+    @StateObject private var language: LanguageSettingsModel
+
+    init(defaults: UserDefaults) {
+        _language = StateObject(wrappedValue: LanguageSettingsModel(defaults: defaults))
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {

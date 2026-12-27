@@ -22,11 +22,19 @@ final class ColorPaneState: ObservableObject {
             (text, background) = (background, text)
         }
     }
+
+    func reset() {
+        tab = .pick
+        format = .hex
+        harmony = .complementary
+        contrast = ContrastColors()
+    }
 }
 
 struct ColorPaneView: View {
     let model: ColorModel
     @ObservedObject var state: ColorPaneState
+    var shortcutText: String? = nil
     let onBack: () -> Void
     let onPick: () -> Void
     let onCopy: (ColorCopyFormat) -> Void
@@ -94,7 +102,7 @@ struct ColorPaneView: View {
     private var pickPage: some View {
         VStack(alignment: .leading, spacing: 8) {
             ColorSwatchView(color: model.current)
-            PickButton(action: onPick)
+            PickButton(shortcutText: shortcutText, action: onPick)
 
             HStack(spacing: 8) {
                 HexField(currentHex: model.current?.hex ?? "") { raw in
@@ -274,9 +282,20 @@ private struct ColorSwatchView: View {
 }
 
 private struct PickButton: View {
+    let shortcutText: String?
     let action: () -> Void
 
     @StateObject private var hover = HoverState()
+
+    private var helpText: String {
+        guard let shortcutText else {
+            return L10n.t("Pick a color from the screen and copy its HEX")
+        }
+        return L10n.format(
+            "Pick a color from the screen and copy its HEX (%@)",
+            shortcutText
+        )
+    }
 
     var body: some View {
         Button(action: action) {
@@ -286,9 +305,12 @@ private struct PickButton: View {
                 Text("pick from screen")
                     .font(Typo.action)
                 Spacer(minLength: 0)
-                Text("⌃⌥C")
-                    .font(Typo.badge)
-                    .foregroundStyle(Palette.secondary)
+                if let shortcutText {
+                    Text(shortcutText)
+                        .font(Typo.badge)
+                        .foregroundStyle(Palette.secondary)
+                        .lineLimit(1)
+                }
             }
             .foregroundStyle(hover.isHovering ? Palette.persimmon : Palette.ink)
             .padding(.horizontal, 10)
@@ -305,8 +327,9 @@ private struct PickButton: View {
         }
         .buttonStyle(.plain)
         .onHover { hover.isHovering = $0 }
-        .help(L10n.t("Pick a color from the screen and copy its HEX (⌃⌥C)"))
+        .help(helpText)
         .accessibilityLabel(L10n.t("Pick a color from the screen and copy its HEX"))
+        .accessibilityHint(helpText)
     }
 }
 

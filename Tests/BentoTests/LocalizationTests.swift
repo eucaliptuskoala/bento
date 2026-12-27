@@ -71,6 +71,33 @@ final class LocalizationTests: XCTestCase {
         }
     }
 
+    func testModuleSetupHotKeyAndAboutKeysExist() throws {
+        let en = try strings("en")
+        let ru = try strings("ru")
+        // Keys passed through `L10n.t(variable)` or built dynamically are not
+        // caught by the source scanner, so list them explicitly.
+        let keys = [
+            "Focus", "Awake", "Devices", "Color",
+            "Pomodoro timer, breaks and presets.",
+            "Keep the Mac awake for a chosen time.",
+            "USB devices, hubs and safe eject.",
+            "Screen picker, palettes and contrast.",
+            "Toggle focus", "Pick color", "Open Bento",
+            "featureToggleLabel", "featureOffNote",
+            "MODULES", "HOTKEYS", "SETUP", "RESET", "NOTIFICATIONS",
+            "CURRENT SHORTCUTS", "Welcome to Bento", "Bento Setup",
+            "Done", "Not set", "Reset Bento?", "Reset Bento…",
+            "About Bento", "Privacy", "Open Setup…",
+            "Version %@ (%@)", "Key %lld",
+            "Clear shortcut for %@", "Record shortcut for %@",
+            "Already used by %@."
+        ]
+        for key in keys {
+            XCTAssertNotNil(en[key], "en: missing \(key)")
+            XCTAssertNotNil(ru[key], "ru: missing \(key)")
+        }
+    }
+
     func testFormatSpecifiersMatch() throws {
         let en = try strings("en")
         let ru = try strings("ru")

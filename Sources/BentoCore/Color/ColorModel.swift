@@ -87,6 +87,14 @@ public final class ColorModel {
         persist()
     }
 
+    /// Clears the current color, pins and recents and removes the persisted
+    /// library. Used by Reset Bento to return to a fresh-install state.
+    public func reset() {
+        library = Library()
+        defaults.removeObject(forKey: Self.libraryKey)
+        defaults.removeObject(forKey: Self.legacyKey)
+    }
+
     private func addRecent(_ entry: ColorEntry) {
         library.recents.removeAll { $0.color == entry.color }
         library.recents.insert(entry, at: 0)

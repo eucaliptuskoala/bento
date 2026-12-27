@@ -156,6 +156,20 @@ public final class AwakeModel {
         syncAssertion()
     }
 
+    /// Stops any active session, releases the assertion and restores the
+    /// first-run awake duration.
+    public func reset() {
+        manualDeadline = nil
+        manualInfinite = false
+        manualIsScheduled = false
+        manualTotal = 0
+        remaining = 0
+        focusActive = false
+        durationMinutes = 30
+        syncAssertion()
+        startTicking()
+    }
+
     func advance(to now: Date) {
         guard let manualDeadline else { return }
         remaining = max(0, manualDeadline.timeIntervalSince(now))

@@ -24,6 +24,7 @@ public final class AppModel {
 
     public var onPhaseFinished: (@MainActor (PomodoroEngine.Phase) -> Void)?
     public var onLayoutChange: (@MainActor () -> Void)?
+    public var onFeaturesChanged: (@MainActor () -> Void)?
     public var onUSBEvent: (@MainActor (USBChange) -> Void)?
     public var onEjectReport: (@MainActor (EjectReport) -> Void)?
 
@@ -48,14 +49,21 @@ public final class AppModel {
 
         pomodoro.onSessionStateChange = { [weak self] in
             guard let self else { return }
-            self.awake.setFocusActive(self.pomodoro.phase == .focus && self.pomodoro.isRunning)
+            let focusActive = self.settings.isFeatureEnabled(.focus)
+                && self.settings.isFeatureEnabled(.awake)
+                && self.pomodoro.phase == .focus
+                && self.pomodoro.isRunning
+            self.awake.setFocusActive(focusActive)
         }
         pomodoro.onPhaseFinished = { [weak self] phase in
             self?.onPhaseFinished?(phase)
         }
         self.usb.onDevicesChange = { [weak self] in
-            self?.refreshVolumes()
-            self?.onLayoutChange?()
+            guard let self else { return }
+            if self.settings.isFeatureEnabled(.devices) {
+                self.refreshVolumes()
+            }
+            self.onLayoutChange?()
         }
         self.usb.onUSBChange = { [weak self] change in
             self?.onUSBEvent?(change)
@@ -65,6 +73,11 @@ public final class AppModel {
         settings.onFocusSettingsChange = { [weak self] in
             self?.applyFocusSettings()
         }
+        settings.onFeaturesChange = { [weak self] in
+            self?.applyFeatures()
+            self?.onFeaturesChanged?()
+        }
+        applyFeatures()
     }
 
     public func isExpanded(_ id: String) -> Bool {
@@ -231,6 +244,40 @@ public final class AppModel {
             longBreakEvery: settings.longBreakEvery,
             autoStartFocus: settings.autoStartFocus
         )
+    }
+
+    private func applyFeatures() {
+        if !settings.isFeatureEnabled(.focus) {
+            pomodoro.reset()
+            pomodoro.resetCycles()
+        }
+        if !settings.isFeatureEnabled(.awake) {
+            awake.turnOffManual()
+            awake.setFocusActive(false)
+        } else {
+            let focusActive = settings.isFeatureEnabled(.focus)
+                && pomodoro.phase == .focus
+                && pomodoro.isRunning
+            awake.setFocusActive(focusActive)
+        }
+        onLayoutChange?()
+    }
+
+    /// Clears all transient state and restores fresh-install settings, colors
+    /// and shortcuts, turns off launch at login and stops active timers and
+    /// sleep assertions. Used by Reset Bento.
+    public func resetAll() {
+        loginItem?.setEnabled(false)
+        awake.reset()
+        pomodoro.reset()
+        pomodoro.setDuration(minutes: 25)
+        pomodoro.resetCycles()
+        color.reset()
+        expandedDeviceIDs.removeAll()
+        notice = nil
+        settings.resetAll()
+        refreshVolumes()
+        onLayoutChange?()
     }
 
     private func uniqueDisks(_ volumes: [USBVolume]) -> [String] {

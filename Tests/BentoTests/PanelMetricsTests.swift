@@ -7,7 +7,9 @@ final class PanelMetricsTests: XCTestCase {
         devices: [USBDevice],
         expanded: Set<String> = []
     ) -> AppModel {
-        let defaults = UserDefaults(suiteName: "Bento.PanelMetricsTests")!
+        let suite = "Bento.PanelMetricsTests"
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.removePersistentDomain(forName: suite)
         let settings = SettingsStore(defaults: defaults)
         let model = AppModel(
             usb: USBModel(devices: devices),
@@ -126,8 +128,84 @@ final class PanelMetricsTests: XCTestCase {
         XCTAssertEqual(PanelMetrics.panelHeight(for: model), baseHeight)
     }
 
+    func testDisablingAwakeRemovesItsSectionAndSeparator() {
+        let model = makeModel(devices: [])
+        model.settings.setFeature(.awake, enabled: false)
+
+        XCTAssertEqual(
+            PanelMetrics.panelHeight(for: model),
+            277.5,
+            accuracy: 0.001
+        )
+    }
+
+    func testDisablingFocusShrinksThePanel() {
+        let model = makeModel(devices: [])
+        model.settings.setFeature(.focus, enabled: false)
+
+        XCTAssertEqual(
+            PanelMetrics.panelHeight(for: model),
+            202.5,
+            accuracy: 0.001
+        )
+    }
+
+    func testDisablingDevicesShrinksThePanelAndStopsScrolling() {
+        let devices = (0..<5).map { device("device-\($0)") }
+        let model = makeModel(devices: devices)
+        XCTAssertTrue(PanelMetrics.devicesNeedScrolling(model))
+
+        model.settings.setFeature(.devices, enabled: false)
+
+        XCTAssertFalse(PanelMetrics.devicesNeedScrolling(model))
+        XCTAssertEqual(
+            PanelMetrics.panelHeight(for: model),
+            281.5,
+            accuracy: 0.001
+        )
+    }
+
+    func testOnlyDevicesEnabledHasNoSeparators() {
+        let model = makeModel(devices: [])
+        model.settings.setFeature(.focus, enabled: false)
+        model.settings.setFeature(.awake, enabled: false)
+        model.settings.setFeature(.color, enabled: false)
+
+        // 24 padding + 18 footer + 8 gap + 22 header + 40 empty list
+        XCTAssertEqual(PanelMetrics.panelHeight(for: model), 112)
+    }
+
+    func testOnlyColorEnabledKeepsTheFooter() {
+        let model = makeModel(devices: [])
+        model.settings.setFeature(.focus, enabled: false)
+        model.settings.setFeature(.awake, enabled: false)
+        model.settings.setFeature(.devices, enabled: false)
+
+        // 12 padding + 18 footer + 8 gap
+        XCTAssertEqual(PanelMetrics.panelHeight(for: model), 50)
+    }
+
+    func testNoticeStillAddsHeightWhenModulesAreDisabled() {
+        let model = makeModel(devices: [])
+        model.settings.setFeature(.awake, enabled: false)
+        let base = PanelMetrics.panelHeight(for: model)
+
+        model.notice = PanelNotice(
+            title: "USB connected",
+            body: "Portable SSD",
+            symbol: "cable.connector"
+        )
+
+        XCTAssertEqual(
+            PanelMetrics.panelHeight(for: model),
+            base + PanelMetrics.noticeHeight
+        )
+    }
+
     func testEjectableVolumesAreMatchedOnTheModel() {
-        let defaults = UserDefaults(suiteName: "Bento.PanelMetricsTests")!
+        let suite = "Bento.PanelMetricsTests"
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.removePersistentDomain(forName: suite)
         let model = AppModel(
             usb: USBModel(devices: USBDevice.mock),
             sleepAssertion: NoopSleepAssertion(),

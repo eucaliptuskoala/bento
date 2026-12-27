@@ -64,6 +64,7 @@ public final class SettingsStore: ObservableObject {
 
     @Published public var appearance: AppearanceMode {
         didSet {
+            guard !isResetting else { return }
             defaults.set(appearance.rawValue, forKey: Keys.appearance)
             onVisualChange?()
         }
@@ -73,6 +74,7 @@ public final class SettingsStore: ObservableObject {
     /// follows macOS, like the menu bar.
     @Published public var theme: ThemeMode {
         didSet {
+            guard !isResetting else { return }
             defaults.set(theme.rawValue, forKey: Keys.theme)
             onVisualChange?()
         }
@@ -82,24 +84,28 @@ public final class SettingsStore: ObservableObject {
 
     @Published public var focusPresets: [Int] {
         didSet {
+            guard !isResetting else { return }
             defaults.set(focusPresets, forKey: Keys.focusPresets)
         }
     }
 
     @Published public var completionSound: String {
         didSet {
+            guard !isResetting else { return }
             defaults.set(completionSound, forKey: Keys.completionSound)
         }
     }
 
     @Published public var showPanelOnLaunch: Bool {
         didSet {
+            guard !isResetting else { return }
             defaults.set(showPanelOnLaunch, forKey: Keys.showPanelOnLaunch)
         }
     }
 
     @Published public var breakMinutes: Int {
         didSet {
+            guard !isResetting else { return }
             let clamped = Self.clampedBreakMinutes(breakMinutes)
             guard clamped == breakMinutes else {
                 breakMinutes = clamped
@@ -115,6 +121,7 @@ public final class SettingsStore: ObservableObject {
 
     @Published public var longBreakMinutes: Int {
         didSet {
+            guard !isResetting else { return }
             let clamped = Self.clampedLongBreakMinutes(
                 longBreakMinutes,
                 shortBreak: breakMinutes
@@ -130,6 +137,7 @@ public final class SettingsStore: ObservableObject {
 
     @Published public var longBreakEvery: Int {
         didSet {
+            guard !isResetting else { return }
             let clamped = Self.clampedLongBreakEvery(longBreakEvery)
             guard clamped == longBreakEvery else {
                 longBreakEvery = clamped
@@ -142,6 +150,7 @@ public final class SettingsStore: ObservableObject {
 
     @Published public var autoStartFocus: Bool {
         didSet {
+            guard !isResetting else { return }
             defaults.set(autoStartFocus, forKey: Keys.autoStartFocus)
             onFocusSettingsChange?()
         }
@@ -149,6 +158,36 @@ public final class SettingsStore: ObservableObject {
 
     /// Called whenever a setting that affects the pomodoro engine changes.
     public var onFocusSettingsChange: (@MainActor () -> Void)?
+
+    /// Called when one or more optional modules are enabled or disabled.
+    public var onFeaturesChange: (@MainActor () -> Void)?
+
+    /// Called when a shortcut is changed, cleared or reset.
+    public var onHotKeysChange: (@MainActor () -> Void)?
+
+    @Published private var enabledFeaturesStorage: Set<AppFeature>
+
+    @Published private var hotKeyStorage: [HotKeyAction: HotKeyShortcut]
+
+    /// Shortcuts that macOS refused to register because another app owns them.
+    /// Transient; updated by the app delegate after each registration attempt.
+    @Published public private(set) var hotKeyRegistrationFailures: Set<HotKeyAction> = []
+
+    /// Called when shortcut recording starts or ends so the app can temporarily
+    /// unregister global bindings and let the recorder see the key press.
+    public var onRecordingStateChange: (@MainActor () -> Void)?
+
+    /// True while the settings UI is capturing a shortcut. Global handlers
+    /// ignore key presses during recording so the current binding does not run.
+    public var isRecordingHotKey = false {
+        didSet {
+            guard isRecordingHotKey != oldValue else { return }
+            onRecordingStateChange?()
+        }
+    }
+
+    /// False until setup has been completed or dismissed for the first time.
+    @Published public private(set) var hasCompletedSetup: Bool
 
     @Published private var glassDarkeningStorage: Double
 
@@ -184,12 +223,71 @@ public final class SettingsStore: ObservableObject {
         static let longBreakMinutes = "Bento.longBreakMinutes"
         static let longBreakEvery = "Bento.longBreakEvery"
         static let autoStartFocus = "Bento.autoStartFocus"
+        static let enabledFeatures = "Bento.enabledFeatures"
+        static let hotKeys = "Bento.hotKeys"
+        static let hotKeysConfigured = "Bento.hotKeysConfigured"
+        static let hasCompletedSetup = "Bento.hasCompletedSetup"
+
+        static let all = [
+            appearance, theme, focusPresets, completionSound, showPanelOnLaunch,
+            glassDarkening, legacyGlassOpacity, breakMinutes, longBreakMinutes,
+            longBreakEvery, autoStartFocus, enabledFeatures, hotKeys,
+            hotKeysConfigured, hasCompletedSetup
+        ]
+
+        /// Preferences written by releases before first-run setup existed.
+        static let legacySetupMarkers = [
+            appearance, theme, focusPresets, completionSound, showPanelOnLaunch,
+            glassDarkening, legacyGlassOpacity, breakMinutes, longBreakMinutes,
+            longBreakEvery, autoStartFocus, LanguagePreference.defaultsKey
+        ]
     }
 
-    private let defaults: UserDefaults
+    public let defaults: UserDefaults
+    private var isResetting = false
 
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+
+        // Determine first-run state before this initializer writes defaults of
+        // its own. Existing installations are upgraded as already set up.
+        let storedCompleted = defaults.object(forKey: Keys.hasCompletedSetup) as? Bool
+        let hasLegacyPreferences = Keys.legacySetupMarkers.contains {
+            defaults.object(forKey: $0) != nil
+        }
+        let completedSetup = storedCompleted ?? hasLegacyPreferences
+        self.hasCompletedSetup = completedSetup
+        if storedCompleted == nil {
+            defaults.set(completedSetup, forKey: Keys.hasCompletedSetup)
+        }
+
+        let storedFeatures = defaults.stringArray(forKey: Keys.enabledFeatures)
+        let parsedFeatures = Set(
+            (storedFeatures ?? []).compactMap(AppFeature.init(rawValue:))
+        )
+        let enabledFeatures = parsedFeatures.isEmpty
+            ? Set(AppFeature.allCases)
+            : parsedFeatures
+        self.enabledFeaturesStorage = enabledFeatures
+        if let storedFeatures,
+           Set(storedFeatures) != Set(enabledFeatures.map(\.rawValue)) {
+            defaults.set(
+                AppFeature.allCases.filter(enabledFeatures.contains).map(\.rawValue),
+                forKey: Keys.enabledFeatures
+            )
+        }
+
+        let hotKeysConfigured = defaults.bool(forKey: Keys.hotKeysConfigured)
+        let storedHotKeys = defaults.dictionary(forKey: Keys.hotKeys)
+        let decodedHotKeys = Self.decodeHotKeys(storedHotKeys)
+        let hotKeys = Self.sanitizedHotKeys(decodedHotKeys)
+        self.hotKeyStorage = hotKeysConfigured ? hotKeys : Self.defaultHotKeys
+        if let storedHotKeys, hotKeysConfigured {
+            let normalized = Self.encodeHotKeys(hotKeys)
+            if (storedHotKeys as NSDictionary) != (normalized as NSDictionary) {
+                defaults.set(normalized, forKey: Keys.hotKeys)
+            }
+        }
 
         let storedAppearance = defaults.string(forKey: Keys.appearance)
         let appearance: AppearanceMode
@@ -271,6 +369,198 @@ public final class SettingsStore: ObservableObject {
         if storedGlassDarkening != glassDarkening {
             defaults.set(glassDarkening, forKey: Keys.glassDarkening)
         }
+    }
+
+    // MARK: - Features
+
+    public var enabledFeatures: Set<AppFeature> {
+        enabledFeaturesStorage
+    }
+
+    public func isFeatureEnabled(_ feature: AppFeature) -> Bool {
+        enabledFeaturesStorage.contains(feature)
+    }
+
+    /// Enables or disables a module. Returns false when the last enabled
+    /// module would be turned off; at least one module stays available.
+    @discardableResult
+    public func setFeature(_ feature: AppFeature, enabled: Bool) -> Bool {
+        var updated = enabledFeaturesStorage
+        let isEnabled = updated.contains(feature)
+        guard isEnabled != enabled else { return true }
+        if enabled {
+            updated.insert(feature)
+        } else {
+            guard updated.count > 1 else { return false }
+            updated.remove(feature)
+        }
+        enabledFeaturesStorage = updated
+        defaults.set(
+            AppFeature.allCases.filter(updated.contains).map(\.rawValue),
+            forKey: Keys.enabledFeatures
+        )
+        onFeaturesChange?()
+        return true
+    }
+
+    // MARK: - Setup
+
+    public func completeSetup() {
+        guard !hasCompletedSetup else { return }
+        hasCompletedSetup = true
+        defaults.set(true, forKey: Keys.hasCompletedSetup)
+    }
+
+    // MARK: - Hotkeys
+
+    public static let defaultHotKeys = HotKeyAction.defaultShortcuts
+
+    public var hotKeyBindings: [HotKeyAction: HotKeyShortcut] {
+        hotKeyStorage
+    }
+
+    public func hotKey(for action: HotKeyAction) -> HotKeyShortcut? {
+        hotKeyStorage[action]
+    }
+
+    @discardableResult
+    public func setHotKey(
+        _ shortcut: HotKeyShortcut?,
+        for action: HotKeyAction
+    ) -> HotKeyValidationError? {
+        if let shortcut,
+           let error = HotKeyValidator.validate(
+               shortcut,
+               for: action,
+               against: hotKeyStorage
+           ) {
+            return error
+        }
+        var updated = hotKeyStorage
+        if let shortcut {
+            updated[action] = shortcut
+        } else {
+            updated.removeValue(forKey: action)
+        }
+        hotKeyStorage = updated
+        if !hotKeyRegistrationFailures.isEmpty {
+            hotKeyRegistrationFailures.remove(action)
+        }
+        persistHotKeys()
+        onHotKeysChange?()
+        return nil
+    }
+
+    public func replaceHotKeyBindings(_ bindings: [HotKeyAction: HotKeyShortcut]) {
+        hotKeyStorage = Self.sanitizedHotKeys(bindings)
+        hotKeyRegistrationFailures = []
+        persistHotKeys()
+        onHotKeysChange?()
+    }
+
+    public func resetHotKeys() {
+        hotKeyStorage = Self.defaultHotKeys
+        hotKeyRegistrationFailures = []
+        persistHotKeys()
+        onHotKeysChange?()
+    }
+
+    /// Stores the outcome of the latest Carbon registration pass.
+    public func setHotKeyRegistrationFailures(_ failures: Set<HotKeyAction>) {
+        guard failures != hotKeyRegistrationFailures else { return }
+        hotKeyRegistrationFailures = failures
+    }
+
+    private func persistHotKeys() {
+        defaults.set(Self.encodeHotKeys(hotKeyStorage), forKey: Keys.hotKeys)
+        defaults.set(true, forKey: Keys.hotKeysConfigured)
+    }
+
+    private static func sanitizedHotKeys(
+        _ bindings: [HotKeyAction: HotKeyShortcut]
+    ) -> [HotKeyAction: HotKeyShortcut] {
+        var result: [HotKeyAction: HotKeyShortcut] = [:]
+        for action in HotKeyAction.allCases {
+            guard let shortcut = bindings[action],
+                  shortcut.modifiers.hasGlobalModifier else { continue }
+            if result.values.contains(shortcut) { continue }
+            result[action] = shortcut
+        }
+        return result
+    }
+
+    private static func encodeHotKeys(
+        _ bindings: [HotKeyAction: HotKeyShortcut]
+    ) -> [String: [String: Int]] {
+        var result: [String: [String: Int]] = [:]
+        for (action, shortcut) in bindings {
+            result[action.rawValue] = [
+                "keyCode": Int(shortcut.keyCode),
+                "modifiers": Int(shortcut.modifiers.rawValue)
+            ]
+        }
+        return result
+    }
+
+    private static func decodeHotKeys(
+        _ stored: [String: Any]?
+    ) -> [HotKeyAction: HotKeyShortcut] {
+        guard let stored else { return [:] }
+        var result: [HotKeyAction: HotKeyShortcut] = [:]
+        for action in HotKeyAction.allCases {
+            guard let raw = stored[action.rawValue] as? [String: Any],
+                  let keyCode = (raw["keyCode"] as? NSNumber)?.uint32Value,
+                  let rawModifiers = (raw["modifiers"] as? NSNumber)?.uint32Value
+            else { continue }
+            let modifiers = HotKeyModifiers(
+                rawValue: rawModifiers & HotKeyModifiers.supported.rawValue
+            )
+            guard modifiers.hasGlobalModifier else { continue }
+            result[action] = HotKeyShortcut(
+                keyCode: keyCode,
+                modifiers: modifiers
+            )
+        }
+        return result
+    }
+
+    // MARK: - Reset
+
+    /// Restores every preference to a clean first-run state and removes the
+    /// persisted keys so the next launch behaves like a fresh install.
+    public func resetAll() {
+        isResetting = true
+        appearance = .bento
+        theme = .system
+        focusPresets = Self.defaultPresets
+        completionSound = Self.defaultSoundName
+        showPanelOnLaunch = false
+        breakMinutes = Self.defaultBreakMinutes
+        longBreakMinutes = Self.defaultLongBreakMinutes
+        longBreakEvery = Self.defaultLongBreakEvery
+        autoStartFocus = false
+        glassDarkeningStorage = Self.defaultGlassDarkening
+        enabledFeaturesStorage = Set(AppFeature.allCases)
+        hotKeyStorage = Self.defaultHotKeys
+        hotKeyRegistrationFailures = []
+        hasCompletedSetup = false
+        activePresetSlot = 0
+        activeSettingsTab = .system
+        isResetting = false
+        isRecordingHotKey = false
+
+        for key in Keys.all {
+            defaults.removeObject(forKey: key)
+        }
+        LanguagePreference.reset(in: defaults)
+        // Keep an explicit false marker so a subsequent launch treats this as
+        // a fresh install rather than an upgraded pre-setup installation.
+        defaults.set(false, forKey: Keys.hasCompletedSetup)
+
+        onVisualChange?()
+        onFocusSettingsChange?()
+        onFeaturesChange?()
+        onHotKeysChange?()
     }
 
     public static func sanitize(_ presets: [Int]) -> [Int] {

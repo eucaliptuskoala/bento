@@ -12,6 +12,15 @@ public enum PanelMetrics {
     public static let colorHeight: CGFloat = 368
     public static let noticeHeight: CGFloat = 56
 
+    // Section heights used to keep the panel snug when a module is disabled.
+    // With all four modules enabled they sum to the original 368 pt layout.
+    public static let footerHeight: CGFloat = 18
+    public static let minFooterGap: CGFloat = 8
+    public static let focusSectionHeight: CGFloat = 141
+    public static let awakeSectionHeight: CGFloat = 66
+    public static let devicesHeaderHeight: CGFloat = 22
+    public static let sectionSeparatorHeight: CGFloat = 24.5
+
     @MainActor
     public static func deviceListHeight(for model: AppModel) -> CGFloat {
         guard !model.usb.devices.isEmpty else { return emptyStateHeight }
@@ -20,15 +29,38 @@ public enum PanelMetrics {
 
     @MainActor
     public static func devicesNeedScrolling(_ model: AppModel) -> Bool {
-        guard !model.usb.devices.isEmpty else { return false }
+        guard model.settings.isFeatureEnabled(.devices),
+              !model.usb.devices.isEmpty else { return false }
         return rawDeviceListHeight(for: model) > maxDeviceListHeight + 0.5
     }
 
     @MainActor
     public static func panelHeight(for model: AppModel) -> CGFloat {
-        baseHeight
-            + deviceListHeight(for: model)
-            + (model.notice == nil ? 0 : noticeHeight)
+        let features = model.settings.enabledFeatures
+        let showsFocus = features.contains(.focus)
+        let showsAwake = features.contains(.awake)
+        let showsDevices = features.contains(.devices)
+        let visibleModules = [showsFocus, showsAwake, showsDevices]
+            .filter { $0 }
+            .count
+
+        var height = padding * 2 + footerHeight + minFooterGap
+        if showsFocus {
+            height += focusSectionHeight
+        }
+        if showsAwake {
+            height += awakeSectionHeight
+        }
+        if showsDevices {
+            height += devicesHeaderHeight + deviceListHeight(for: model)
+        }
+        if visibleModules > 1 {
+            height += sectionSeparatorHeight * CGFloat(visibleModules - 1)
+        }
+        if model.notice != nil {
+            height += noticeHeight
+        }
+        return height
     }
 
     @MainActor

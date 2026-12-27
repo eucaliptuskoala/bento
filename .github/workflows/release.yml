@@ -79,39 +79,49 @@ jobs:
 
           Requires macOS 14 Sonoma or newer. The build is universal (Apple Silicon and Intel).
 
-          ## What's new in 0.9.2
+          ## What's new in 0.9.3
 
-          Bento's panel is now smaller (312 × 368 pt), and the macOS style has been rebuilt
-          around the menu bar's Liquid Glass instead of a warm paper tint.
+          Bento now explains itself on first launch and can be tailored to the modules and
+          shortcuts you actually use.
 
-          ### Compact panel
+          ### First-run setup and modules
 
-          - The default panel is 312 × 368 pt, grows up to 494 pt with USB devices and adds
-            56 pt for an in-panel notice; settings and the color pane use the same 368 pt
-            height.
-          - Spacing is tighter and the focus tick strip is a fixed 91-tick scale that matches
-            its scrub position.
+          - A short, non-blocking **Bento Setup** window opens on first launch: choose
+            modules, review current shortcuts and allow notifications with context.
+          - Toggle **Focus**, **Awake**, **Devices** and **Color** in Settings or setup.
+            Hidden modules disappear from the panel, their shortcuts and menu actions stop,
+            and their data stays. At least one module stays on.
+          - Reopen setup from **Settings → system → SETUP**, **About Bento**, or the
+            right-click menu.
 
-          ### macOS appearance and glass
+          ### Custom hotkeys and Reset
 
-          - The macOS style always follows the system light/dark appearance, like the menu
-            bar; the System/light/dark picker now applies only to the Bento style.
-          - The popover uses clean system glass with no warm tint. The new glass darkening
-            slider dims it from clear (0%) to dark (100%).
-          - Toasts stay plain system glass, and controls remain flat in both styles.
-          - Existing glass opacity preferences migrate to the new darkening scale.
+          - Record, validate, persist and reset global shortcuts in
+            **Settings → system → HOTKEYS**. Conflicts with another action or another app
+            show inline messages. Shortcuts are stored by key code and the optional
+            **Open Bento** action can toggle the panel.
+          - **Reset Bento…** clears settings, the color library and shortcuts, restores the
+            system language, turns off launch at login and stops timers and sleep assertions.
+          - **About Bento** now shows the privacy statement: no telemetry; the only network
+            request is the Sparkle update check.
 
           ### Русский
 
-          - Панель стала компактнее: 312 × 368 pt, до 494 pt со списком USB-устройств и
-            +56 pt для уведомления; настройки и COLOR — 368 pt.
-          - Стиль macOS всегда следует светлой или тёмной теме системы, как меню-бар;
-            переключатель системной/светлой/тёмной темы теперь относится только к Bento.
-          - Стекло больше не тонируется тёплой бумагой: ползунок «Затемнение стекла»
-            затемняет чистое системное стекло от 0% до 100%.
-          - Тосты остаются чистым системным стеклом; элементы управления плоские в обоих
-            стилях.
-          - Прежняя настройка прозрачности стекла переносится в новую шкалу затемнения.
+          - При первом запуске открывается компактное окно **«Настройка Bento»**: выбор
+            модулей, текущие сочетания и запрос разрешения на уведомления с пояснением.
+          - Модули **«Фокус»**, **«Не спать»**, **«Устройства»** и **«Цвет»** включаются и
+            выключаются в настройках или при первом запуске. Скрытый модуль исчезает из
+            панели, его сочетания и действия меню отключаются, данные сохраняются; хотя бы
+            один модуль остаётся включённым.
+          - Горячие клавиши записываются, проверяются и сбрасываются в
+            **«Настройки → система → ГОРЯЧИЕ КЛАВИШИ»**. Конфликты с другими действиями и
+            приложениями показываются прямо в строке. Сочетания хранятся по коду клавиши;
+            необязательное действие **«Открыть Bento»** переключает панель.
+          - **«Сбросить Bento…»** очищает настройки, библиотеку цветов и сочетания,
+            возвращает системный язык, отключает автозапуск и останавливает таймеры и
+            удержание сна.
+          - В окне **«О Bento»** указано: телеметрии нет, единственный сетевой запрос —
+            проверка обновлений Sparkle.
 
           ## Updates
 

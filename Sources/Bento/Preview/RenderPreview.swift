@@ -12,6 +12,8 @@ func renderPanelPreviews(to directory: String) {
 
     let directoryURL = URL(fileURLWithPath: directory, isDirectory: true)
     try? FileManager.default.createDirectory(at: directoryURL, withIntermediateDirectories: true)
+    UserDefaults(suiteName: "Bento.PreviewDefaults")?
+        .removePersistentDomain(forName: "Bento.PreviewDefaults")
 
     render(
         AppModel.preview(.idle),
@@ -63,11 +65,82 @@ func renderPanelPreviews(to directory: String) {
         to: directoryURL.appendingPathComponent("panel-native-darkened.png")
     )
 
+    let focusOnly = AppModel.preview(.empty)
+    focusOnly.settings.setFeature(.awake, enabled: false)
+    focusOnly.settings.setFeature(.devices, enabled: false)
+    focusOnly.settings.setFeature(.color, enabled: false)
+    render(
+        focusOnly,
+        scheme: .light,
+        style: .bento,
+        to: directoryURL.appendingPathComponent("panel-focus-only.png")
+    )
+
     renderPill(scheme: .light, to: directoryURL.appendingPathComponent("pill-light.png"))
     renderPill(scheme: .dark, to: directoryURL.appendingPathComponent("pill-dark.png"))
     renderSettingsPreviews(to: directoryURL)
     renderColorPreviews(to: directoryURL)
+    renderSetupPreviews(to: directoryURL)
     renderMenuIcons(to: directoryURL.appendingPathComponent("menu-icon.png"))
+}
+
+@MainActor
+private func renderSetupPreviews(to directoryURL: URL) {
+    let suiteName = "Bento.PreviewSetup"
+    let defaults = UserDefaults(suiteName: suiteName)!
+    defaults.removePersistentDomain(forName: suiteName)
+    let settings = SettingsStore(defaults: defaults)
+
+    func renderSetup(
+        scheme: ColorScheme,
+        style: ThemeStyle,
+        name: String
+    ) {
+        Theme.style = style
+        let appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
+        let view = SetupView(
+            settings: settings,
+            notifications: NotificationService.shared,
+            onDone: {}
+        )
+        .environment(\.colorScheme, scheme)
+
+        let content: AnyView
+        if style == .native {
+            content = AnyView(
+                ZStack {
+                    PreviewBackdrop(scheme: scheme)
+                    PreviewMaterial()
+                    view
+                }
+                .frame(width: SetupView.width, height: SetupView.height)
+                .environment(\.colorScheme, scheme)
+            )
+        } else {
+            content = AnyView(view)
+        }
+        renderView(
+            content,
+            size: NSSize(width: SetupView.width, height: SetupView.height),
+            appearance: appearance,
+            to: directoryURL.appendingPathComponent(name)
+        )
+    }
+
+    renderSetup(scheme: .light, style: .bento, name: "setup-light.png")
+    renderSetup(scheme: .dark, style: .bento, name: "setup-dark.png")
+    renderSetup(scheme: .light, style: .native, name: "setup-native.png")
+
+    Theme.style = .bento
+    let aboutAppearance = NSAppearance(named: .aqua)
+    let about = AboutView(onOpenSetup: {})
+        .environment(\.colorScheme, .light)
+    renderView(
+        about,
+        size: NSSize(width: AboutView.width, height: AboutView.height),
+        appearance: aboutAppearance,
+        to: directoryURL.appendingPathComponent("about-light.png")
+    )
 }
 
 @MainActor
@@ -164,6 +237,7 @@ private func previewColorDefaults() -> UserDefaults {
 @MainActor
 private func renderSettingsPreviews(to directoryURL: URL) {
     let defaults = UserDefaults(suiteName: "Bento.PreviewDefaults") ?? .standard
+    defaults.removePersistentDomain(forName: "Bento.PreviewDefaults")
 
     func makeSettings(
         tab: SettingsTab,
@@ -254,6 +328,53 @@ private func renderSettingsPreviews(to directoryURL: URL) {
         scheme: .light,
         style: .native,
         name: "settings-native.png"
+    )
+
+    renderFullSystemSettings(
+        makeSettings(tab: .system),
+        scheme: .light,
+        to: directoryURL.appendingPathComponent("settings-system-full.png")
+    )
+    let colorDisabled = makeSettings(tab: .system)
+    colorDisabled.setFeature(.color, enabled: false)
+    renderFullSystemSettings(
+        colorDisabled,
+        scheme: .light,
+        to: directoryURL.appendingPathComponent("settings-system-disabled.png")
+    )
+}
+
+@MainActor
+private func renderFullSystemSettings(
+    _ settings: SettingsStore,
+    scheme: ColorScheme,
+    to url: URL
+) {
+    Theme.style = .bento
+    let appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
+    let loginItem = LoginItemModel(controller: PreviewLoginItemController())
+    let updater = UpdaterSettingsModel(updater: PreviewUpdaterController())
+    let view = SettingsView(
+        settings: settings,
+        loginItem: loginItem,
+        updater: updater,
+        notifications: NotificationService.shared
+    )
+    .padding(14)
+    .frame(width: PanelMetrics.width, alignment: .topLeading)
+    .background(Palette.paper)
+    .environment(\.colorScheme, scheme)
+    .environment(\.glassDarkening, settings.glassDarkening)
+
+    let hosting = NSHostingView(rootView: view)
+    hosting.frame = NSRect(x: 0, y: 0, width: PanelMetrics.width, height: 900)
+    hosting.layoutSubtreeIfNeeded()
+    let height = max(ceil(hosting.fittingSize.height), 368)
+    renderView(
+        view,
+        size: NSSize(width: PanelMetrics.width, height: height),
+        appearance: appearance,
+        to: url
     )
 }
 

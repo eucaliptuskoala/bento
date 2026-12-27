@@ -79,17 +79,9 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
         checkColorPane(model, controller: controller, defaults: testDefaults)
         checkNoticeSurfaces(model, controller: controller)
 
-        let hotKeys = HotKeyManager(bindings: HotKeyManager.standardBindings(
-            toggleFocus: {},
-            pickColor: {}
-        ))
-        if !hotKeys.isRegistered(id: 1) {
-            failures.append("focus hotkey could not be registered")
-        }
-        if !hotKeys.isRegistered(id: 2) {
-            failures.append("color hotkey could not be registered")
-        }
-        _ = hotKeys
+        checkHotKeys(settings, defaults: testDefaults)
+        checkSetupAndAbout()
+        checkReset(model, controller: controller, defaults: testDefaults)
 
         let pill = StatusPill.image(
             text: model.pomodoro.timeText,
@@ -151,6 +143,12 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
         }
         if settings.activeSettingsTab != .system {
             failures.append("settings should open on the system tab")
+        }
+        if settings.hasCompletedSetup {
+            failures.append("fresh install should show first-run setup")
+        }
+        if settings.enabledFeatures != Set(AppFeature.allCases) {
+            failures.append("all modules should be enabled by default")
         }
 
         settings.activeSettingsTab = .focusTimer
@@ -345,6 +343,67 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
         }
         model.toggleExpansion("hub")
         model.usb.devices = []
+
+        // Module toggles shrink the panel, preserve data and restore cleanly.
+        let settings = model.settings
+        let allEnabledHeight = PanelMetrics.panelHeight(for: model)
+
+        if !settings.setFeature(.awake, enabled: false) {
+            failures.append("awake could not be disabled")
+        }
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        let awakeOffHeight = PanelMetrics.panelHeight(for: model)
+        if awakeOffHeight >= allEnabledHeight {
+            failures.append("disabling awake did not shrink the panel")
+        }
+        if abs(controller.debugPopoverSize.height - awakeOffHeight) > 1 {
+            failures.append("panel did not resize after hiding awake")
+        }
+        settings.setFeature(.awake, enabled: true)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        if abs(controller.debugPopoverSize.height - allEnabledHeight) > 1 {
+            failures.append("panel did not restore after enabling awake")
+        }
+
+        let crowdedDevices = (0..<5).map { index in
+            USBDevice(
+                id: "self-test-device-\(index)",
+                name: "USB Device \(index)",
+                subtitle: "Device",
+                symbol: "cable.connector"
+            )
+        }
+        model.usb.devices = crowdedDevices
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        let devicesOnHeight = PanelMetrics.panelHeight(for: model)
+        if !PanelMetrics.devicesNeedScrolling(model) {
+            failures.append("crowded device list should scroll")
+        }
+        settings.setFeature(.devices, enabled: false)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        if model.usb.devices != crowdedDevices {
+            failures.append("hiding devices discarded the device list")
+        }
+        if PanelMetrics.devicesNeedScrolling(model) {
+            failures.append("hidden device list should not scroll")
+        }
+        let devicesOffHeight = PanelMetrics.panelHeight(for: model)
+        if devicesOffHeight >= devicesOnHeight {
+            failures.append("disabling devices did not shrink the panel")
+        }
+        if abs(controller.debugPopoverSize.height - devicesOffHeight) > 1 {
+            failures.append("panel did not resize after hiding devices")
+        }
+        settings.setFeature(.devices, enabled: true)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        if abs(controller.debugPopoverSize.height - devicesOnHeight) > 1 {
+            failures.append("panel did not restore after enabling devices")
+        }
+        if settings.enabledFeatures != Set(AppFeature.allCases) {
+            failures.append("module toggles did not restore all modules")
+        }
+        model.usb.devices = []
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
     }
 
     private func checkDurationRange(_ model: AppModel) {
@@ -614,6 +673,271 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
         }
         if allReport?.isSuccess != true {
             failures.append("eject all failed: \(String(describing: allReport))")
+        }
+    }
+
+    private func checkHotKeys(_ settings: SettingsStore, defaults: UserDefaults) {
+        let focusDefault = HotKeyShortcut(keyCode: 49, modifiers: [.control, .option])
+        let colorDefault = HotKeyShortcut(keyCode: 8, modifiers: [.control, .option])
+
+        if settings.hotKey(for: .focus) != focusDefault
+            || settings.hotKey(for: .color) != colorDefault
+            || settings.hotKey(for: .openBento) != nil {
+            failures.append("unexpected default hotkeys")
+        }
+        if !HotKeyDisplay.string(for: focusDefault).hasPrefix("⌃⌥") {
+            failures.append("hotkey display is missing modifiers")
+        }
+
+        let conflict = settings.setHotKey(focusDefault, for: .color)
+        if conflict != .conflict(.focus) {
+            failures.append("hotkey conflict was not detected: \(String(describing: conflict))")
+        }
+        if settings.hotKey(for: .color) != colorDefault {
+            failures.append("a conflicting shortcut overwrote the existing binding")
+        }
+        let conflictMessage = HotKeyRecorderController.message(for: .conflict(.focus))
+        if !conflictMessage.contains(L10n.t("Toggle focus")) {
+            failures.append("hotkey conflict message is missing the other action: \(conflictMessage)")
+        }
+        if settings.setHotKey(
+            HotKeyShortcut(keyCode: 11, modifiers: [.shift]),
+            for: .openBento
+        ) != .modifiersRequired {
+            failures.append("a shortcut without a global modifier was accepted")
+        }
+
+        func bindings(enabled features: Set<AppFeature>) -> [HotKeyManager.Binding] {
+            HotKeyAction.allCases.compactMap { action -> HotKeyManager.Binding? in
+                guard action.isAvailable(in: features),
+                      let shortcut = settings.hotKey(for: action) else { return nil }
+                return HotKeyManager.Binding(
+                    action: action,
+                    keyCode: shortcut.keyCode,
+                    modifiers: shortcut.modifiers.rawValue,
+                    handler: {}
+                )
+            }
+        }
+
+        let manager = HotKeyManager()
+        let failuresByAction = manager.update(
+            bindings: bindings(enabled: settings.enabledFeatures)
+        )
+        if !manager.isRegistered(.focus) {
+            failures.append("focus hotkey could not be registered: \(String(describing: failuresByAction[.focus]))")
+        }
+        if !manager.isRegistered(.color) {
+            failures.append("color hotkey could not be registered: \(String(describing: failuresByAction[.color]))")
+        }
+        if manager.isRegistered(.openBento) {
+            failures.append("open Bento should be unbound by default")
+        }
+
+        let openShortcut = HotKeyShortcut(keyCode: 11, modifiers: [.control, .option])
+        if let error = settings.setHotKey(openShortcut, for: .openBento) {
+            failures.append("open Bento shortcut was rejected: \(error)")
+        }
+        let reloaded = SettingsStore(defaults: defaults)
+        if reloaded.hotKey(for: .openBento) != openShortcut {
+            failures.append("custom shortcut did not persist by key code")
+        }
+        if settings.hotKey(for: .focus) != focusDefault {
+            failures.append("setting one shortcut changed another")
+        }
+
+        _ = manager.update(bindings: bindings(enabled: settings.enabledFeatures))
+        if !manager.isRegistered(.openBento) {
+            failures.append("open Bento hotkey could not be registered")
+        }
+
+        let colorDisabled: Set<AppFeature> = [.focus, .devices]
+        _ = manager.update(bindings: bindings(enabled: colorDisabled))
+        if manager.isRegistered(.color) {
+            failures.append("disabled module hotkey stayed registered")
+        }
+        if !manager.isRegistered(.focus) || !manager.isRegistered(.openBento) {
+            failures.append("other hotkeys were dropped with a disabled module")
+        }
+
+        settings.resetHotKeys()
+        let reset = SettingsStore(defaults: defaults)
+        if settings.hotKey(for: .openBento) != nil
+            || settings.hotKey(for: .focus) != focusDefault
+            || settings.hotKey(for: .color) != colorDefault
+            || reset.hotKey(for: .openBento) != nil
+            || reset.hotKey(for: .focus) != focusDefault {
+            failures.append("resetting hotkeys did not restore defaults")
+        }
+
+        _ = manager.update(bindings: [])
+        if manager.isRegistered(.focus)
+            || manager.isRegistered(.color)
+            || manager.isRegistered(.openBento) {
+            failures.append("hotkeys were not unregistered")
+        }
+    }
+
+    private func checkSetupAndAbout() {
+        let suite = "Bento.SelfTest.Setup"
+        guard let defaults = UserDefaults(suiteName: suite) else {
+            failures.append("could not create setup test defaults")
+            return
+        }
+        defaults.removePersistentDomain(forName: suite)
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let store = SettingsStore(defaults: defaults)
+        if store.hasCompletedSetup {
+            failures.append("fresh setup state should start incomplete")
+        }
+
+        let setup = SetupWindowController(
+            settings: store,
+            notifications: NotificationService.shared
+        )
+        setup.show()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+        if !setup.isVisible {
+            failures.append("setup window did not open")
+        }
+        if let window = setup.debugWindow {
+            if window.title != L10n.t("Bento Setup") {
+                failures.append("unexpected setup window title: \(window.title)")
+            }
+            let content = window.contentView?.bounds.size ?? .zero
+            if abs(content.width - SetupView.width) > 1
+                || abs(content.height - SetupView.height) > 1 {
+                failures.append("unexpected setup window size: \(content)")
+            }
+        } else {
+            failures.append("setup window was not created")
+        }
+        setup.close()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        if setup.isVisible {
+            failures.append("setup window did not close")
+        }
+        if !store.hasCompletedSetup || !SettingsStore(defaults: defaults).hasCompletedSetup {
+            failures.append("closing setup did not mark setup complete")
+        }
+
+        setup.show()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        if !setup.isVisible {
+            failures.append("setup window did not reopen")
+        }
+        setup.close()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+
+        let about = AboutWindowController(onOpenSetup: {})
+        about.show()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        if !about.isVisible {
+            failures.append("About window did not open")
+        }
+        about.close()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        if about.isVisible {
+            failures.append("About window did not close")
+        }
+    }
+
+    private func checkReset(
+        _ model: AppModel,
+        controller: StatusItemController,
+        defaults: UserDefaults
+    ) {
+        let settings = model.settings
+        settings.completeSetup()
+        settings.appearance = .native
+        settings.theme = .dark
+        settings.showPanelOnLaunch = true
+        settings.setFeature(.devices, enabled: false)
+        settings.setHotKey(
+            HotKeyShortcut(keyCode: 11, modifiers: [.command, .option]),
+            for: .openBento
+        )
+        LanguagePreference.apply(.russian, in: defaults)
+        model.loginItem?.setEnabled(true)
+
+        guard let swatch = BentoColor(hex: "#C24A25") else {
+            failures.append("reset test color fixture is invalid")
+            return
+        }
+        let pasteboard = NSPasteboard(name: NSPasteboard.Name("Bento.SelfTest.ResetPasteboard"))
+        defer { pasteboard.clearContents() }
+        controller.chooseColor(swatch, pasteboard: pasteboard)
+        model.color.pin(swatch)
+        model.pomodoro.setDuration(minutes: 5)
+        model.pomodoro.start()
+        model.awake.setDuration(30)
+        controller.showSettings()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+
+        if model.loginItem?.isEnabled != true {
+            failures.append("login item was not enabled before reset")
+        }
+
+        model.resetAll()
+        controller.resetTransientState()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+
+        if settings.hasCompletedSetup {
+            failures.append("reset did not return to the first-run setup state")
+        }
+        if settings.enabledFeatures != Set(AppFeature.allCases) {
+            failures.append("reset did not re-enable all modules")
+        }
+        if settings.appearance != .bento || settings.theme != .system {
+            failures.append("reset did not restore appearance defaults")
+        }
+        if settings.showPanelOnLaunch {
+            failures.append("reset did not clear show panel on launch")
+        }
+        if settings.hotKey(for: .focus) != SettingsStore.defaultHotKeys[.focus]
+            || settings.hotKey(for: .color) != SettingsStore.defaultHotKeys[.color]
+            || settings.hotKey(for: .openBento) != nil {
+            failures.append("reset did not restore default hotkeys")
+        }
+        if LanguagePreference.current(in: defaults) != .system {
+            failures.append("reset did not restore the system language")
+        }
+        if model.color.current != nil
+            || !model.color.pinned.isEmpty
+            || !model.color.recents.isEmpty {
+            failures.append("reset did not clear the color library")
+        }
+        if model.pomodoro.isRunning || abs(model.pomodoro.remaining - 25 * 60) > 0.01 {
+            failures.append("reset did not stop and reset the focus timer")
+        }
+        if model.awake.isOn || model.awake.debugAssertionActive {
+            failures.append("reset did not stop awake and release its assertion")
+        }
+        if model.loginItem?.isEnabled == true {
+            failures.append("reset did not unregister the login item")
+        }
+        if controller.debugIsSettingsPane || controller.debugIsColorPane {
+            failures.append("reset did not return the popover to the panel")
+        }
+        if controller.debugIsPopoverShown {
+            failures.append("reset did not close the popover before setup")
+        }
+
+        let reloaded = SettingsStore(defaults: defaults)
+        if reloaded.hasCompletedSetup {
+            failures.append("reset setup state did not persist")
+        }
+        if reloaded.enabledFeatures != Set(AppFeature.allCases) {
+            failures.append("reset modules did not persist")
+        }
+        if reloaded.hotKey(for: .openBento) != nil
+            || reloaded.hotKey(for: .focus) != SettingsStore.defaultHotKeys[.focus]
+            || reloaded.hotKey(for: .color) != SettingsStore.defaultHotKeys[.color] {
+            failures.append("reset hotkeys did not persist")
+        }
+        if reloaded.appearance != .bento || reloaded.theme != .system {
+            failures.append("reset appearance did not persist")
         }
     }
 

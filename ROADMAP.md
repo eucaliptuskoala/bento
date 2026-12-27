@@ -19,13 +19,13 @@ criteria are met.
 
 - [ ] Every visible string exists in English and Russian: panel, settings, COLOR, menus,
       notifications, errors, accessibility labels and release notes.
-- [ ] Onboarding explains the four sections and the current hotkeys; notification permission
+- [x] Onboarding explains the four sections and the current hotkeys; notification permission
       is requested with context.
 - [ ] VoiceOver and keyboard-only users can complete the core tasks.
 - [ ] Reduce Motion, Reduce Transparency and Increase Contrast are respected.
-- [ ] Custom global hotkeys have conflict handling and a reset.
-- [ ] Onboarding can be reopened.
-- [ ] Reset clears settings, color library and hotkeys; documented uninstall removes the
+- [x] Custom global hotkeys have conflict handling and a reset.
+- [x] Onboarding can be reopened.
+- [x] Reset clears settings, color library and hotkeys; documented uninstall removes the
       login item and preferences. Privacy is stated in the README and About.
 - [ ] Any concrete usability feedback received before 1.0 is either fixed or documented as
       a known issue.
@@ -102,6 +102,9 @@ Work:
 - Add custom global hotkeys: record, validate, persist, detect conflicts and reset to
   defaults. Add an optional “Open Bento” action. Store key codes, not letters, so a binding
   survives layout changes.
+- Add module toggles for Focus, Awake, Devices and Color in Settings and setup: disabling
+  hides the section, stops its shortcut, menu item and footer icon, preserves its data and
+  keeps at least one module enabled.
 - Add onboarding: one short window on first launch, four sections, current hotkeys and a
   notification permission request with context. Reopenable from About/Settings; never a
   blocker.
@@ -115,6 +118,7 @@ Acceptance:
 
 - Hotkey conflicts produce a clear inline message; defaults can be restored.
 - Onboarding can be reopened and shows the current bindings.
+- Module toggles hide sections cleanly and leave at least one module enabled.
 - Reset returns the app to a true first-run state.
 - Every new string exists in English and Russian.
 

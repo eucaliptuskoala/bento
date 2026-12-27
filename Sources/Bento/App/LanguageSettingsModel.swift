@@ -9,14 +9,16 @@ import Combine
 /// does not re-read them.
 final class LanguageSettingsModel: ObservableObject {
     @Published private(set) var language: AppLanguage
+    private let defaults: UserDefaults
 
-    init() {
-        language = LanguagePreference.current()
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        language = LanguagePreference.current(in: defaults)
     }
 
     func select(_ language: AppLanguage) {
         guard language != self.language else { return }
-        LanguagePreference.apply(language)
+        LanguagePreference.apply(language, in: defaults)
         self.language = language
         offerRelaunch()
     }

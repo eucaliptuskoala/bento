@@ -3,6 +3,7 @@ import BentoCore
 import SwiftUI
 
 struct FooterView: View {
+    var showsColor: Bool = true
     var onOpenSettings: (() -> Void)?
     var onOpenColor: (() -> Void)?
 
@@ -20,8 +21,10 @@ struct FooterView: View {
             Spacer()
 
             HStack(spacing: 4) {
-                ActionIcon(systemName: "eyedropper", help: "Color picker") {
-                    onOpenColor?()
+                if showsColor {
+                    ActionIcon(systemName: "eyedropper", help: "Color picker") {
+                        onOpenColor?()
+                    }
                 }
                 ActionIcon(systemName: "gearshape", help: "Settings") {
                     onOpenSettings?()
@@ -37,24 +40,47 @@ struct FooterView: View {
 
 struct PanelView: View {
     let model: AppModel
+    @ObservedObject var settings: SettingsStore
     var onOpenSettings: (() -> Void)?
     var onOpenColor: (() -> Void)?
 
+    init(
+        model: AppModel,
+        onOpenSettings: (() -> Void)? = nil,
+        onOpenColor: (() -> Void)? = nil
+    ) {
+        self.model = model
+        self._settings = ObservedObject(wrappedValue: model.settings)
+        self.onOpenSettings = onOpenSettings
+        self.onOpenColor = onOpenColor
+    }
+
+    private var showsFocus: Bool { settings.isFeatureEnabled(.focus) }
+    private var showsAwake: Bool { settings.isFeatureEnabled(.awake) }
+    private var showsDevices: Bool { settings.isFeatureEnabled(.devices) }
+    private var showsColor: Bool { settings.isFeatureEnabled(.color) }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            FocusSection(engine: model.pomodoro, settings: model.settings)
+            if showsFocus {
+                FocusSection(engine: model.pomodoro, settings: settings)
+            }
 
-            Spacer().frame(height: 12)
-            Hairline()
-            Spacer().frame(height: 12)
+            if showsFocus && (showsAwake || showsDevices) {
+                sectionSeparator
+            }
 
-            AwakeSection(awake: model.awake)
+            if showsAwake {
+                AwakeSection(awake: model.awake)
+            }
 
-            Spacer().frame(height: 12)
-            Hairline()
-            Spacer().frame(height: 12)
+            if showsAwake && showsDevices {
+                sectionSeparator
+            }
 
-            DevicesSection(model: model)
+            if showsDevices {
+                DevicesSection(model: model)
+            }
 
             if let notice = model.notice {
                 Spacer().frame(height: 8)
@@ -66,6 +92,7 @@ struct PanelView: View {
             Spacer(minLength: 8)
 
             FooterView(
+                showsColor: showsColor,
                 onOpenSettings: onOpenSettings,
                 onOpenColor: onOpenColor
             )
@@ -77,6 +104,14 @@ struct PanelView: View {
             alignment: .topLeading
         )
         .background(BentoSurface())
+    }
+
+    private var sectionSeparator: some View {
+        VStack(spacing: 0) {
+            Spacer().frame(height: 12)
+            Hairline()
+            Spacer().frame(height: 12)
+        }
     }
 }
 

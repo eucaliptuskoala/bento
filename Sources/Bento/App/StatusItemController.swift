@@ -23,8 +23,15 @@ struct PaneHostView: View {
     @ObservedObject var settings: SettingsStore
     @ObservedObject var paneState: PaneState
     let colorState: ColorPaneState
+    private var colorShortcutText: String? {
+        guard settings.isFeatureEnabled(.color),
+              let shortcut = settings.hotKey(for: .color) else { return nil }
+        return HotKeyDisplay.string(for: shortcut)
+    }
     let onOpenSettings: () -> Void
     let onOpenColor: () -> Void
+    let onOpenSetup: () -> Void
+    let onResetBento: () -> Void
     let onBack: () -> Void
     let onPickColor: () -> Void
     let onCopy: (ColorCopyFormat) -> Void
@@ -46,12 +53,15 @@ struct PaneHostView: View {
                     loginItem: model.loginItem,
                     updater: model.updater,
                     notifications: NotificationService.shared,
+                    onOpenSetup: onOpenSetup,
+                    onResetBento: onResetBento,
                     onBack: onBack
                 )
             case .color:
                 ColorPaneView(
                     model: model.color,
                     state: colorState,
+                    shortcutText: colorShortcutText,
                     onBack: onBack,
                     onPick: onPickColor,
                     onCopy: onCopy,
@@ -85,6 +95,10 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         case presenting(NSSavePanel)
     }
 
+    var onOpenSetup: (() -> Void)?
+    var onOpenAbout: (() -> Void)?
+    var onResetBento: (() -> Void)?
+
     private let model: AppModel
     private let statusItem: NSStatusItem
     private let popover = NSPopover()
@@ -116,6 +130,9 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         observeSpaces()
         model.onLayoutChange = { [weak self] in
             self?.syncContentSize()
+        }
+        model.onFeaturesChanged = { [weak self] in
+            self?.featuresDidChange()
         }
         model.settings.onVisualChange = { [weak self] in
             guard let self else { return }
@@ -158,6 +175,12 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             },
             onOpenColor: { [weak self] in
                 self?.showColorPane()
+            },
+            onOpenSetup: { [weak self] in
+                self?.requestOpenSetup()
+            },
+            onResetBento: { [weak self] in
+                self?.requestResetBento()
             },
             onBack: { [weak self] in
                 self?.showPanel()
@@ -233,8 +256,9 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         }
 
         let engine = model.pomodoro
+        let showsFocus = model.settings.isFeatureEnabled(.focus)
 
-        if engine.isRunning || engine.isPaused {
+        if showsFocus && (engine.isRunning || engine.isPaused) {
             let isDark = button.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
             let key = "\(engine.timeText)|\(engine.isPaused)|\(isDark)"
             guard force || key != lastKey else { return }
@@ -303,14 +327,64 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
 
     func show() {
         guard paletteSave == nil, let button = statusItem.button, !popover.isShown else { return }
-        model.refreshVolumes()
+        if model.settings.isFeatureEnabled(.devices) {
+            model.refreshVolumes()
+        }
         noticeToast.hide()
         syncContentSize()
         NSApp.activate()
-        NotificationService.shared.requestAuthorization()
 
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         popover.contentViewController?.view.window?.makeKey()
+    }
+
+    func closePopover() {
+        if popover.isShown {
+            popover.close()
+        }
+    }
+
+    /// Re-sizes and refreshes the current surface after modules are toggled.
+    func featuresDidChange() {
+        if !model.settings.isFeatureEnabled(.color), paneState.pane == .color {
+            paneState.pane = .panel
+        }
+        refresh(force: true)
+        syncContentSize()
+    }
+
+    /// Restores the transient UI to its first-run state after Reset Bento.
+    func resetTransientState() {
+        if popover.isShown {
+            popover.close()
+        }
+        paneState.pane = .panel
+        colorState.reset()
+        toast.hide()
+        noticeToast.hide()
+        noticeTask?.cancel()
+        noticeTask = nil
+        model.clearNotice()
+        refresh(force: true)
+        syncContentSize()
+    }
+
+    func togglePanelFromHotKey() {
+        if popover.isShown {
+            popover.close()
+        } else {
+            show()
+        }
+    }
+
+    private func requestOpenSetup() {
+        closePopover()
+        onOpenSetup?()
+    }
+
+    private func requestResetBento() {
+        closePopover()
+        onResetBento?()
     }
 
     /// Shows a transient message in the open panel, or below the popover/status
@@ -360,6 +434,10 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     }
 
     func showColorPane(tab: ColorPaneTab = .pick) {
+        guard model.settings.isFeatureEnabled(.color) else {
+            showPanel()
+            return
+        }
         colorState.tab = tab
         paneState.pane = .color
         syncContentSize()
@@ -433,7 +511,9 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     }
 
     private func pickColor(from source: ColorPickSource) {
-        guard !isPickingColor, paletteSave == nil else { return }
+        guard model.settings.isFeatureEnabled(.color),
+              !isPickingColor,
+              paletteSave == nil else { return }
         isPickingColor = true
         if popover.isShown {
             popover.close()
@@ -592,18 +672,26 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
 
     private func showContextMenu() {
         let menu = NSMenu()
-        let colorItem = menu.addItem(
-            withTitle: L10n.t("Pick Color…"),
-            action: #selector(pickColorFromMenu),
-            keyEquivalent: ""
-        )
-        colorItem.target = self
+        if model.settings.isFeatureEnabled(.color) {
+            let colorItem = menu.addItem(
+                withTitle: L10n.t("Pick Color…"),
+                action: #selector(pickColorFromMenu),
+                keyEquivalent: ""
+            )
+            colorItem.target = self
+        }
         let settingsItem = menu.addItem(
             withTitle: L10n.t("Settings…"),
             action: #selector(openSettingsFromMenu),
             keyEquivalent: ","
         )
         settingsItem.target = self
+        let setupItem = menu.addItem(
+            withTitle: L10n.t("Setup…"),
+            action: #selector(openSetupFromMenu),
+            keyEquivalent: ""
+        )
+        setupItem.target = self
         if model.updater != nil {
             let updatesItem = menu.addItem(
                 withTitle: L10n.t("Check for Updates…"),
@@ -612,11 +700,12 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             )
             updatesItem.target = self
         }
-        menu.addItem(
+        let aboutItem = menu.addItem(
             withTitle: L10n.t("About Bento"),
-            action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)),
+            action: #selector(openAboutFromMenu),
             keyEquivalent: ""
         )
+        aboutItem.target = self
         menu.addItem(.separator())
         menu.addItem(
             withTitle: L10n.t("Quit Bento"),
@@ -640,6 +729,20 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         // Let menu tracking finish before starting the system sampler.
         DispatchQueue.main.async { [weak self] in
             self?.pickColorFromHotKey()
+        }
+    }
+
+    @objc private func openSetupFromMenu() {
+        // Let menu tracking finish before presenting the setup window.
+        DispatchQueue.main.async { [weak self] in
+            self?.requestOpenSetup()
+        }
+    }
+
+    @objc private func openAboutFromMenu() {
+        // Let menu tracking finish before presenting the About window.
+        DispatchQueue.main.async { [weak self] in
+            self?.onOpenAbout?()
         }
     }
 

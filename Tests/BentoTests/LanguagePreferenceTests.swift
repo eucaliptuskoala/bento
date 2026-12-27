@@ -61,4 +61,15 @@ final class LanguagePreferenceTests: XCTestCase {
 
         XCTAssertEqual(LanguagePreference.current(in: defaults), .system)
     }
+
+    func testResetRemovesTheOverride() {
+        LanguagePreference.apply(.russian, in: defaults)
+
+        LanguagePreference.reset(in: defaults)
+
+        XCTAssertEqual(LanguagePreference.current(in: defaults), .system)
+        let stored = defaults.persistentDomain(forName: suiteName)
+        XCTAssertNil(stored?[LanguagePreference.defaultsKey])
+        XCTAssertNil(stored?[LanguagePreference.appleLanguagesKey])
+    }
 }

@@ -5,6 +5,8 @@ import BentoCore
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let model = AppDelegate.makeModel()
     private var statusController: StatusItemController?
+    private var setupController: SetupWindowController?
+    private var aboutController: AboutWindowController?
     private var sparkleUpdater: SparkleUpdaterController?
     private var loginItemModel: LoginItemModel?
     private var hotKeyManager: HotKeyManager?
@@ -55,6 +57,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         statusController = StatusItemController(model: model)
+        setupController = SetupWindowController(settings: model.settings)
+        aboutController = AboutWindowController { [weak self] in
+            self?.showSetup()
+        }
+
+        statusController?.onOpenSetup = { [weak self] in
+            self?.showSetup()
+        }
+        statusController?.onOpenAbout = { [weak self] in
+            self?.aboutController?.show()
+        }
+        statusController?.onResetBento = { [weak self] in
+            self?.confirmResetBento()
+        }
 
         model.onPhaseFinished = { [weak self] phase in
             self?.handlePhaseFinished(phase)
@@ -66,6 +82,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.handleEjectReport(report)
         }
 
+        // AppModel owns onFeaturesChange for applying module state; append the
+        // shortcut registration pass so disabled modules lose their hotkeys.
+        let previousFeaturesChange = model.settings.onFeaturesChange
+        model.settings.onFeaturesChange = { [weak self] in
+            previousFeaturesChange?()
+            self?.registerHotKeys()
+        }
+        model.settings.onHotKeysChange = { [weak self] in
+            self?.registerHotKeys()
+        }
+        model.settings.onRecordingStateChange = { [weak self] in
+            self?.registerHotKeys()
+        }
+
         NSWorkspace.shared.notificationCenter.addObserver(
             self,
             selector: #selector(handleWake),
@@ -73,14 +103,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             object: nil
         )
 
-        hotKeyManager = HotKeyManager(bindings: HotKeyManager.standardBindings(
-            toggleFocus: { [weak self] in
-                self?.model.pomodoro.toggle()
-            },
-            pickColor: { [weak self] in
-                self?.statusController?.pickColorFromHotKey()
+        hotKeyManager = HotKeyManager()
+        registerHotKeys()
+
+        if !model.settings.hasCompletedSetup {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+                self?.showSetup()
             }
-        ))
+        }
 
         if ProcessInfo.processInfo.environment["BENTO_SHOW_PANEL_ON_LAUNCH"] == "1"
             || CommandLine.arguments.contains("--show-panel")
@@ -91,7 +121,90 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    // MARK: - Hotkeys
+
+    private func registerHotKeys() {
+        guard let hotKeyManager else { return }
+        let settings = model.settings
+
+        // While the settings UI records a shortcut, release all global
+        // bindings so even Bento's own combinations reach the recorder.
+        guard !settings.isRecordingHotKey else {
+            _ = hotKeyManager.update(bindings: [])
+            settings.setHotKeyRegistrationFailures([])
+            return
+        }
+
+        let bindings = HotKeyAction.allCases.compactMap { action -> HotKeyManager.Binding? in
+            guard action.isAvailable(in: settings.enabledFeatures),
+                  let shortcut = settings.hotKey(for: action) else {
+                return nil
+            }
+            let handler: @MainActor () -> Void
+            switch action {
+            case .focus:
+                handler = { [weak self] in
+                    guard let self,
+                          !self.model.settings.isRecordingHotKey,
+                          self.model.settings.isFeatureEnabled(.focus) else { return }
+                    self.model.pomodoro.toggle()
+                }
+            case .color:
+                handler = { [weak self] in
+                    guard let self,
+                          !self.model.settings.isRecordingHotKey,
+                          self.model.settings.isFeatureEnabled(.color) else { return }
+                    self.statusController?.pickColorFromHotKey()
+                }
+            case .openBento:
+                handler = { [weak self] in
+                    guard let self, !self.model.settings.isRecordingHotKey else { return }
+                    self.statusController?.togglePanelFromHotKey()
+                }
+            }
+            return HotKeyManager.Binding(
+                action: action,
+                keyCode: shortcut.keyCode,
+                modifiers: shortcut.modifiers.rawValue,
+                handler: handler
+            )
+        }
+        let failures = hotKeyManager.update(bindings: bindings)
+        settings.setHotKeyRegistrationFailures(Set(failures.keys))
+    }
+
+    // MARK: - Setup and reset
+
+    private func showSetup() {
+        statusController?.closePopover()
+        setupController?.show()
+    }
+
+    private func confirmResetBento() {
+        let alert = NSAlert()
+        alert.messageText = L10n.t("Reset Bento?")
+        alert.informativeText = L10n.t("This clears settings, the color library and shortcuts, turns off launch at login and stops timers. This cannot be undone.")
+        alert.alertStyle = .warning
+        alert.addButton(withTitle: L10n.t("Reset"))
+        alert.addButton(withTitle: L10n.t("Cancel"))
+        NSApp.activate(ignoringOtherApps: true)
+        if alert.runModal() == .alertFirstButtonReturn {
+            resetBento()
+        }
+    }
+
+    private func resetBento() {
+        statusController?.closePopover()
+        aboutController?.close()
+        model.resetAll()
+        statusController?.resetTransientState()
+        showSetup()
+    }
+
+    // MARK: - Notifications and events
+
     private func handlePhaseFinished(_ phase: PomodoroEngine.Phase) {
+        guard model.settings.isFeatureEnabled(.focus) else { return }
         switch phase {
         case .focus:
             let minutes = model.pomodoro.activeBreakMinutes
@@ -114,6 +227,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func handleUSBChange(_ change: USBChange) {
+        guard model.settings.isFeatureEnabled(.devices) else { return }
         let connected = change.connected.map(\.name)
         let disconnected = change.disconnected.map(\.name)
 
@@ -143,7 +257,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func handleEjectReport(_ report: EjectReport) {
-        guard !report.isEmpty else { return }
+        guard model.settings.isFeatureEnabled(.devices), !report.isEmpty else { return }
 
         var lines: [String] = []
         if !report.ejected.isEmpty {

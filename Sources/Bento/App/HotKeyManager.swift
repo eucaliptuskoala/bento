@@ -1,43 +1,73 @@
+import BentoCore
 import Carbon.HIToolbox
 import Foundation
 
 @MainActor
 final class HotKeyManager {
     struct Binding {
-        let id: UInt32
+        let action: HotKeyAction
         let keyCode: UInt32
         let modifiers: UInt32
-        let action: @MainActor () -> Void
+        let handler: @MainActor () -> Void
     }
 
     private var hotKeyRefs: [UInt32: EventHotKeyRef] = [:]
+    private var handlers: [UInt32: @MainActor () -> Void] = [:]
     private var eventHandlerRef: EventHandlerRef?
-    private var actions: [UInt32: @MainActor () -> Void] = [:]
 
     private static let signature: OSType = 0x4245_4E54 // 'BENT'
 
-    init(bindings: [Binding]) {
-        register(bindings)
+    init() {
+        installEventHandler()
     }
 
-    static func standardBindings(
-        toggleFocus: @escaping @MainActor () -> Void,
-        pickColor: @escaping @MainActor () -> Void
-    ) -> [Binding] {
-        [
-            Binding(
-                id: 1,
-                keyCode: UInt32(kVK_Space),
-                modifiers: UInt32(controlKey | optionKey),
-                action: toggleFocus
-            ),
-            Binding(
-                id: 2,
-                keyCode: UInt32(kVK_ANSI_C),
-                modifiers: UInt32(controlKey | optionKey),
-                action: pickColor
+    convenience init(bindings: [Binding]) {
+        self.init()
+        _ = update(bindings: bindings)
+    }
+
+    static func id(for action: HotKeyAction) -> UInt32 {
+        switch action {
+        case .focus: return 1
+        case .color: return 2
+        case .openBento: return 3
+        }
+    }
+
+    /// Replaces all registered shortcuts and returns the actions macOS refused
+    /// to register (usually because another app already owns the shortcut).
+    @discardableResult
+    func update(bindings: [Binding]) -> [HotKeyAction: OSStatus] {
+        unregisterAll()
+        var failures: [HotKeyAction: OSStatus] = [:]
+
+        for binding in bindings {
+            let id = Self.id(for: binding.action)
+            guard handlers[id] == nil else { continue }
+
+            let hotKeyID = EventHotKeyID(signature: Self.signature, id: id)
+            var ref: EventHotKeyRef?
+            let status = RegisterEventHotKey(
+                binding.keyCode,
+                binding.modifiers,
+                hotKeyID,
+                GetApplicationEventTarget(),
+                0,
+                &ref
             )
-        ]
+            if status == noErr, let ref {
+                hotKeyRefs[id] = ref
+                handlers[id] = binding.handler
+            } else {
+                failures[binding.action] = status
+                print("Bento: could not register hotkey \(binding.action.rawValue) (status \(status))")
+            }
+        }
+        return failures
+    }
+
+    func isRegistered(_ action: HotKeyAction) -> Bool {
+        hotKeyRefs[Self.id(for: action)] != nil
     }
 
     func isRegistered(id: UInt32) -> Bool {
@@ -45,11 +75,11 @@ final class HotKeyManager {
     }
 
     fileprivate func perform(id: UInt32) {
-        actions[id]?()
+        handlers[id]?()
     }
 
-    private func register(_ bindings: [Binding]) {
-        actions = Dictionary(uniqueKeysWithValues: bindings.map { ($0.id, $0.action) })
+    private func installEventHandler() {
+        guard eventHandlerRef == nil else { return }
 
         var eventType = EventTypeSpec(
             eventClass: OSType(kEventClassKeyboard),
@@ -65,24 +95,14 @@ final class HotKeyManager {
             userData,
             &eventHandlerRef
         )
+    }
 
-        for binding in bindings {
-            let hotKeyID = EventHotKeyID(signature: Self.signature, id: binding.id)
-            var ref: EventHotKeyRef?
-            let status = RegisterEventHotKey(
-                binding.keyCode,
-                binding.modifiers,
-                hotKeyID,
-                GetApplicationEventTarget(),
-                0,
-                &ref
-            )
-            if status == noErr, let ref {
-                hotKeyRefs[binding.id] = ref
-            } else {
-                print("Bento: could not register hotkey id \(binding.id) (status \(status))")
-            }
+    private func unregisterAll() {
+        for ref in hotKeyRefs.values {
+            UnregisterEventHotKey(ref)
         }
+        hotKeyRefs.removeAll()
+        handlers.removeAll()
     }
 
     deinit {
