@@ -58,6 +58,23 @@ jobs:
       - name: Build the app, zip and DMG
         run: bash scripts/package.sh
 
+      - name: Prepare the Intel runner desktop session
+        if: runner.arch == 'X64'
+        run: |
+          # macOS 26 Intel runners crash-loop iconservicesagent on a Metal
+          # assertion, which makes icon lookups hang. Let Metal log the error
+          # instead so the agent stays up for the GUI tests.
+          # https://github.com/actions/runner-images/issues/14751
+          set -euo pipefail
+          name=com.apple.iconservices.iconservicesagent
+          plist="$TMPDIR/$name.plist"
+          plutil -convert xml1 -o "$plist" "/System/Library/LaunchAgents/$name.plist"
+          plutil -remove EnvironmentVariables "$plist" 2>/dev/null || true
+          plutil -insert EnvironmentVariables -json '{"MTL_ERROR_MODE":"nslog"}' "$plist"
+          launchctl bootout "gui/$(id -u)/$name" || true
+          launchctl enable "gui/$(id -u)/$name"
+          launchctl bootstrap "gui/$(id -u)" "$plist"
+
       - name: Run the GUI self-test
         run: build/Bento.app/Contents/MacOS/Bento --self-test
 
