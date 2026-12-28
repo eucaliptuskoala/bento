@@ -39,11 +39,11 @@ struct AwakeSection: View {
 
                         if awake.isOn {
                             Circle()
-                                .fill(Palette.matcha.opacity(0.1))
+                                .fill(Palette.success.opacity(0.1))
                             Circle()
                                 .trim(from: 0, to: awake.progress)
                                 .stroke(
-                                    Palette.matcha,
+                                    Palette.success,
                                     style: StrokeStyle(lineWidth: 2, lineCap: .round)
                                 )
                                 .rotationEffect(.degrees(-90))
@@ -51,7 +51,7 @@ struct AwakeSection: View {
 
                         Image(systemName: "cup.and.saucer")
                             .font(.system(size: 15, weight: .regular))
-                            .foregroundStyle(awake.isOn ? Palette.matcha : Palette.secondary)
+                            .foregroundStyle(awake.isOn ? Palette.success : Palette.secondary)
                     }
                     .frame(width: 44, height: 44)
                     .contentShape(Circle())
@@ -124,7 +124,7 @@ struct AwakeSection: View {
                     editor.isPresented = false
                 }
                 Spacer(minLength: 0)
-                ActionText(title: "set", color: Palette.persimmon) {
+                ActionText(title: "set", color: Palette.accent) {
                     awake.setUntil(editor.date)
                     editor.isPresented = false
                 }

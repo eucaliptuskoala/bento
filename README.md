@@ -31,26 +31,34 @@ to a clean first-run state.
 
 The panel starts at 312×368 when no USB devices are connected, grows with the device list
 up to 312×494, adds 56 points for an in-panel notice and then scrolls. The default visual
-language is paper and ink: warm neutrals, hairline rules, ultralight timer digits and one
-persimmon accent. An optional macOS style drops the paper and lets the popover's Liquid
-Glass surface show through untouched, with a **glass darkening** slider that dims it from
-clear to dark; controls stay flat in both styles. The Bento style can follow the
-system light/dark setting or be forced to light or dark, while the macOS style always
-follows macOS like the menu bar.
+language is Paper: warm neutrals, hairline rules, ultralight timer digits and one
+persimmon accent. Six more curated presets — Ember, Catppuccin, Everforest, Solarized,
+Tokyo Night and Nord — recolor the panel, settings, COLOR, setup and About in
+light and dark while keeping the same flat controls and layout. An optional macOS style
+drops the paper and lets the popover's Liquid Glass surface show through untouched, with a
+**glass darkening** slider that dims it from clear to dark; presets apply only to the
+Bento style. The Bento style can follow the system light/dark setting or be forced to
+light or dark, while the macOS style always follows macOS like the menu bar.
 
 ## Screens
 
 <p align="center">
-  <img src="docs/settings-system.png" width="300" alt="Settings, system tab">
-  <img src="docs/settings-appearance.png" width="300" alt="Settings, appearance tab">
+  <img src="docs/settings-overview.png" width="300" alt="Settings overview with drill-in pages">
+  <img src="docs/settings-appearance.png" width="300" alt="Settings appearance page with theme presets">
 </p>
-<p align="center"><sub>Settings — system and appearance</sub></p>
+<p align="center"><sub>Settings — overview and appearance presets</sub></p>
 
 <p align="center">
-  <img src="docs/settings-focus.png" width="300" alt="Settings, focus timer tab">
-  <img src="docs/settings-native.png" width="300" alt="Settings in the macOS glass style">
+  <img src="docs/settings-focus.png" width="300" alt="Settings focus presets and breaks page">
+  <img src="docs/settings-system.png" width="300" alt="Settings system page">
 </p>
-<p align="center"><sub>Settings — focus timer and the macOS glass style</sub></p>
+<p align="center"><sub>Settings — focus and breaks, system</sub></p>
+
+<p align="center">
+  <img src="docs/settings-native.png" width="300" alt="Settings in the macOS glass style">
+  <img src="docs/presets-light.png" width="420" alt="Seven Bento theme presets in light and dark">
+</p>
+<p align="center"><sub>The macOS glass style and the seven theme presets</sub></p>
 
 <p align="center">
   <img src="docs/color-light.png" width="218" alt="Color pick tab with copy formats and triadic harmony">
@@ -88,16 +96,40 @@ Starting with 0.6.0, Bento checks for updates once a day and offers
 **Check for Updates…** in the right-click menu. Updates are signed with an EdDSA key and
 installed by [Sparkle](https://sparkle-project.org). If you are on 0.5.0 or earlier,
 install the latest release manually once. The Updates section in
-**Settings → system** lets you turn automatic checks on or off, run a check immediately and
+**Settings → System** lets you turn automatic checks on or off, run a check immediately and
 see the last check time. Starting with 0.7.0, Bento can also launch at login.
 
 ## Language
 
 Bento ships in English and Russian. By default it follows the system language, including
 the per-app language in **System Settings → General → Language & Region → Applications**.
-You can also pick **System**, **English** or **Русский** in **Settings → system → Language**;
+You can also pick **System**, **English** or **Русский** in **Settings → System → Language**;
 Bento offers to relaunch, because macOS resolves the interface language at launch. Dates,
 numbers and plurals follow the selected interface language, not the region.
+
+## Theme presets
+
+The **Bento** style uses a token-based palette (`paper`, `card`, `ink`, `secondary`,
+`hairline`, `selection`, `accent`, `success`) and ships with seven presets, each with
+light and dark colors and a mini preview in **Settings → Appearance**:
+
+| Preset | Colors | Attribution |
+| --- | --- | --- |
+| Paper | light/dark | Original Bento palette; the default, preserving the paper-and-ink identity |
+| Ember | light/dark | Original Bento palette |
+| Catppuccin | light/dark | Catppuccin contributors, [MIT License](https://github.com/catppuccin/catppuccin) |
+| Everforest | light/dark | sainnhe, [MIT License](https://github.com/sainnhe/everforest) |
+| Solarized | light/dark | Ethan Schoonover, [MIT License](https://github.com/altercation/solarized) |
+| Tokyo Night | light/dark | enkia, [MIT License](https://github.com/tokyo-night/tokyo-night-vscode-theme) |
+| Nord | light/dark | Arctic Ice Studio, [MIT License](https://github.com/nordtheme/nord) |
+
+The borrowed presets are Bento's own sRGB palettes inspired by the upstream themes, not
+copies of their theme files; their names and attribution follow the upstream projects, and
+the same credits and links appear in **About Bento**. Every palette is checked for contrast
+in light and dark: `ink` on `paper`, `card` and `selection` stays at or above 7:1, while
+`secondary`, `accent` and `success` on `paper` and `card` stay at or above 4:1. Native macOS
+style ignores presets and only offers the glass darkening slider. Custom themes, accent
+editing and theme import are not part of 1.0.
 
 ## Build and run
 
@@ -122,11 +154,13 @@ volume matching and protected volumes, connect/disconnect diffing, the tick-stri
 color parsing and copy formats, color-library migration and persistence, harmonies,
 WCAG thresholds and CSS/ASE export. It also covers module toggles and last-module
 protection, upgrade detection for pre-setup preferences, hotkey validation, conflict
-detection, key-code persistence and reset, and full Reset Bento cleanup. Localization
-tests keep the English and Russian catalogs in sync, check format specifiers and plural
-categories, and fail when a UI literal is missing from a catalog. The suite also checks
-that `Resources/Info.plist` has the Sparkle feed URL and a valid EdDSA public key. These
-tests are headless and do not touch IOKit, `UserDefaults.standard` or the GUI.
+detection, key-code persistence and reset, and full Reset Bento cleanup. Theme tests cover
+the seven presets, the Paper palette snapshot, contrast floors in light and dark, and
+attribution for borrowed presets. Localization tests keep the English and Russian catalogs
+in sync, check format specifiers and plural categories, and fail when a UI literal is
+missing from a catalog. The suite also checks that `Resources/Info.plist` has the Sparkle
+feed URL and a valid EdDSA public key. These tests are headless and do not touch IOKit,
+`UserDefaults.standard` or the GUI.
 
 GitHub Actions runs `swift test`, builds the universal app, runs the GUI self-test and
 uploads the app and rendered previews on every push and pull request.
@@ -143,14 +177,14 @@ uploads the app and rendered previews on every push and pull request.
   25 minutes. During a session the `⋯` menu offers skip phase and reset cycles, and
   **extend +5** adds five minutes to a running or paused focus or break.
 - When a focus session ends, Bento starts a short break automatically. Every fourth
-  cycle is a long break. **Settings → focus timer → breaks** changes the short break
+  cycle is a long break. **Settings → Focus & Breaks** changes the short break
   (1–60 min), the long break (1–120 min), the cadence (2–8 cycles) and optionally starts
   the next focus session by itself.
 - While a focus session runs, the menu bar shows a capsule with the remaining time.
   When it ends, Bento plays the selected chime and opens the panel for the break. It also
   posts a system notification. If macOS notifications are denied or unavailable, the
   message appears as a banner inside the panel or as a toast below the menu bar, and
-  **Settings → system** links straight to Notification settings.
+  **Settings → System** links straight to Notification settings.
 - Starting a focus session automatically holds a sleep assertion. The AWAKE section shows
   `Focus session` while that is the reason the Mac stays awake.
 - Manual awake durations (`15m`, `30m`, `1h`, `∞`) are independent of the focus timer.
@@ -164,24 +198,29 @@ uploads the app and rendered previews on every push and pull request.
   and wake bursts are suppressed.
 - Right-click the menu bar icon → **Check for Updates…** to look for a new release
   immediately. Bento also checks once a day in the background unless you turn that off in
-  **Settings → system → Updates**.
+  **Settings → System → Updates**.
 - Click the gear in the panel footer (or right-click the menu bar icon → Settings…) to
   open settings; the power icon quits. Settings replace the panel inside the same popover
-  and use a fixed 368 px height, matching the empty panel. They are split into **system**,
-  **appearance** and **focus timer** tabs. The **system** tab holds launch at login, show
-  panel on launch, modules, hotkeys, language, the notification hint, updates, setup and
-  Reset Bento; **appearance** holds the macOS/Bento
-  style, the Bento theme and the macOS glass darkening; **focus timer** holds the three presets,
-  short and long break lengths, the long-break cadence, auto-start focus and the completion
-  sound. `macOS` uses the native popover glass and system colors with a neutral glass
-  darkening slider; `Bento` paints the paper theme. Sound choices are the built-in macOS sounds;
-  Glass is the default.
-- **Theme** in Settings → appearance follows macOS by default and applies to the **Bento**
+  and use a fixed 368 px height, matching the empty panel. They open on a compact overview
+  with six drill-in pages: **Appearance** (macOS/Bento style, Bento theme, seven presets
+  and the macOS glass darkening slider), **Focus & Breaks** (three preset slots, short and
+  long break lengths, long-break cadence, auto-start focus and completion sound), **Modules**,
+  **Shortcuts**, **System** (launch at login, show panel on launch, language, the
+  notification hint and updates) and **About & Reset** (setup, version and Reset Bento).
+  Each page has a **back** control in the header that returns to the overview; **back** on
+  the overview closes settings. Every page except **Focus & Breaks** fits the 368 px pane
+  in English and Russian, including conditional hints for login approval, login errors,
+  denied notifications and shortcut conflicts; **Focus & Breaks** keeps the same generous
+  spacing and scrolls inside the pane by design. `macOS` uses the native popover glass and system
+  colors with a neutral glass darkening slider; `Bento` paints the selected preset. Sound
+  choices are the built-in macOS sounds; Glass is the default.
+- **Theme** in Settings → Appearance follows macOS by default and applies to the **Bento**
   style. Choosing **light** or **dark** forces that appearance for Bento's panel, settings,
-  color picker, toasts and the Sparkle update window, and persists across launches. The
-  macOS style always follows the system appearance.
+  color picker, setup, About, toasts and the Sparkle update window, and persists across
+  launches. The macOS style always follows the system appearance. The selected preset
+  applies to the panel, settings, COLOR, setup and About, and also persists.
 - **Launch at login** registers Bento with macOS Login Items. If macOS asks for approval,
-  the setting shows an **open login items** link to System Settings → General → Login Items.
+  the setting shows an **open** link to System Settings → General → Login Items.
 - **Show panel on launch** is off by default, so Bento starts quietly in the menu bar.
 - **Check for updates automatically** persists your choice; **check now** runs a check
   immediately and the section shows the current version and the last check time.
@@ -190,14 +229,14 @@ uploads the app and rendered previews on every push and pull request.
 
 ### Setup, modules and hotkeys
 
-- Reopen **Bento Setup** from **Settings → system → SETUP**, **About Bento → Open Setup…**,
-  or right-click the menu bar icon → **Setup…**. It shows module switches, current
+- Reopen **Bento Setup** from **Settings → About & Reset → SETUP**, **About Bento → Open
+  Setup…**, or right-click the menu bar icon → **Setup…**. It shows module switches, current
   shortcuts, and a notification permission request explaining what Bento notifies about.
-- **Settings → system → MODULES** toggles Focus, Awake, Devices and Color. A disabled
+- **Settings → Modules** toggles Focus, Awake, Devices and Color. A disabled
   module is hidden from the panel and its shortcut, menu item and footer icon stop
   working, while its data (such as the color library and device details) is preserved.
   At least one module stays enabled, and the panel shrinks to fit the remaining sections.
-- **Settings → system → HOTKEYS** records global shortcuts. Click a shortcut field and
+- **Settings → Shortcuts** records global shortcuts. Click a shortcut field and
   press the new combination; include ⌘, ⌥ or ⌃. **Delete** clears a binding while
   recording and **Escape** cancels. A combination already used by another action is
   rejected with an inline message; if macOS refuses a shortcut because another app owns
@@ -206,14 +245,16 @@ uploads the app and rendered previews on every push and pull request.
   focus and `⌃⌥C` for Pick color, and leaves the optional **Open Bento** action unset.
   Shortcuts for disabled modules stay inactive until the module is turned back on.
 - **About Bento** (right-click the menu bar icon → **About Bento**) shows the version,
-  the privacy statement, the GPL-3.0 license and a button to reopen setup.
+  the privacy statement, the GPL-3.0 license, the theme credits and a button to reopen
+  setup.
 
 ### Reset and uninstall
 
-- **Settings → system → RESET → Reset Bento…** asks for confirmation, then clears
-  settings, the color library and shortcuts (restoring defaults and the system language),
-  turns off launch at login, stops the focus timer and sleep assertions, closes transient
-  UI and opens the first-run setup window again.
+- **Settings → About & Reset → RESET → Reset Bento…** asks for confirmation, then clears
+  settings, the color library and shortcuts (restoring defaults, the system language and
+  the Paper preset), turns off launch at login, stops the focus timer and sleep assertions,
+  returns settings to the overview, closes transient UI and opens the first-run setup
+  window again.
 - To uninstall, run **Reset Bento…** first (or remove Bento in **System Settings → General
   → Login Items**), quit Bento and delete `/Applications/Bento.app`. Then remove its
   preferences with `defaults delete com.eucaliptuskoala.bento`. Bento stores settings,
@@ -250,13 +291,16 @@ build/Bento.app/Contents/MacOS/Bento --render-panel build/preview
 build/Bento.app/Contents/MacOS/Bento -AppleLanguages '(ru)' --render-panel build/preview-ru
 ```
 
-Writes 2× PNGs for the light, dark, empty, notice, native and focus-only panel states;
-the settings tabs, including full-height previews of the system tab with modules, hotkeys,
-setup and reset (plus a disabled-module state); the three color tabs; the setup window in
-light, dark and native styles; the About window; the menu bar pill and icon. Run the app
-bundle binary so the localization resources are loaded; add `-AppleLanguages '(ru)'`
-before `--render-panel` to render the Russian interface and review it for clipped labels.
-The app icon can be regenerated with `bash scripts/make-icon.sh`.
+Writes 2× PNGs for the Paper panel states (light, dark, empty, notice, focus-only) and
+native macOS glass states; a `panel-<preset>-light/dark` pair for all seven presets plus
+`presets-light/dark` contact sheets; every settings page in light and dark (overview,
+appearance, focus & breaks, modules, shortcuts, system and about & reset), along with the
+macOS style, disabled-module, shortcut-conflict and system-hint states; the three color
+tabs; the setup and About windows with Ember alternatives; the menu bar pill and icon.
+Run the app bundle binary so the localization resources are loaded; add
+`-AppleLanguages '(ru)'` before `--render-panel` to render the Russian interface and
+review it for clipped labels. The app icon can be regenerated with
+`bash scripts/make-icon.sh`.
 
 ## Self-test and diagnostics
 
@@ -273,15 +317,20 @@ for manual diagnostics.
 
 The self-test is the GUI-level complement to the unit tests. It covers the 1–120 minute
 clamp, break lengths and long-break selection, extend, awake until, settings persistence
-(including appearance, Bento theme, glass darkening, show-panel and break settings), live appearance
-switching, USB volume matching and ejection, the notice banner and toast fallbacks, the
-settings pane, all three color tabs, popover geometry across pane changes and adaptive panel
-height. It also checks the five clipboard formats, persistence of a named pin, the native
-export dialog's Cancel path, writing all three export formats to chosen destinations, the
-color toast, first-run setup and About window open/close, module-driven panel resizing and
-hotkey gating, hotkey validation, conflict messages, persistence and reset, and Reset Bento
-returning to the setup state in an isolated preferences suite. Launch at login and update
-checks use fakes in the self-test so it never touches your real Login Items or Sparkle state.
+(including appearance, Bento theme, preset, active settings page, glass darkening,
+show-panel and break settings), live appearance and preset switching, USB volume matching
+and ejection, the notice banner and toast fallbacks, the settings overview and every
+drill-in page, a fitting-height gate for every settings page except **Focus & Breaks**
+(which is checked to scroll as designed) and conditional hints in the current language,
+popover geometry across pane changes and adaptive panel height. It also
+checks the seven presets and their contrast floors, the five clipboard formats,
+persistence of a named pin, the native export dialog's Cancel path, writing all three
+export formats to chosen destinations, the color toast, first-run setup and About window
+open/close with live preset updates, module-driven panel resizing and hotkey gating, hotkey
+validation, conflict messages, persistence and reset, and Reset Bento returning to the
+setup state, Paper preset and default settings in an isolated preferences suite. Launch at
+login and update checks use fakes in the self-test so it never touches your real Login
+Items or Sparkle state.
 
 Check the assertion externally with `pmset -g assertions | grep -i bento`.
 
@@ -295,10 +344,10 @@ bash scripts/package.sh
 ```
 
 This builds a universal release bundle and writes both
-`build/dist/Bento-0.9.3.zip` and `build/dist/Bento-0.9.3.dmg`. The DMG contains Bento
+`build/dist/Bento-0.9.4.zip` and `build/dist/Bento-0.9.4.dmg`. The DMG contains Bento
 and an Applications shortcut for drag-to-install.
 
-Pushing a tag like `v0.9.3` runs the release workflow: it checks that the tag matches
+Pushing a tag like `v0.9.4` runs the release workflow: it checks that the tag matches
 `Info.plist`, runs the unit tests and GUI self-test, rebuilds both artifacts, generates
 a signed `appcast.xml`, writes `SHA256SUMS.txt` and publishes a GitHub Release. The
 workflow uses ad-hoc signing; see the Gatekeeper note below.
@@ -344,13 +393,19 @@ hotkeys and the color library are stored locally in `UserDefaults` for
 - First-run setup window, Focus/Awake/Devices/Color module toggles, custom global
   hotkeys with conflict messages and reset, and Reset Bento returning to setup — working;
   existing 0.9.x preferences skip setup after upgrading.
-- Settings pane inside the popover (system, appearance and focus timer tabs; macOS/Bento
-  style, Bento theme, glass darkening, modules, hotkeys, preset slots, break lengths,
-  long-break cadence, auto-start focus, completion sound, launch at login, show panel on
-  launch, setup, reset and updates) — working and persisted in `UserDefaults`; the pane
-  scrolls at 368 px.
-- About window with the privacy statement, version, license and a link to reopen setup —
-  working.
+- Theme presets: token-based theme layer with seven presets (Paper default, Ember,
+  Catppuccin, Everforest, Solarized, Tokyo Night and Nord), light/dark pairs, mini
+  previews, contrast-floor tests and attribution in README and About — working; presets
+  recolor the panel, settings, COLOR, setup and About.
+- Settings pane inside the popover with a compact overview and drill-in Appearance, Focus &
+  Breaks, Modules, Shortcuts, System and About & Reset pages (macOS/Bento style, Bento theme,
+  presets, glass darkening, preset slots, break lengths, long-break cadence, auto-start
+  focus, completion sound, launch at login, show panel on launch, language, setup, version,
+  reset and updates) — working and persisted in `UserDefaults`; all pages except Focus &
+  Breaks fit the 368 px pane in English and Russian, and Focus & Breaks scrolls inside the
+  pane with comfortable spacing.
+- About window with the privacy statement, version, license, theme credits and a link to
+  reopen setup — working.
 - Adaptive panel height, compact USB empty state, Space-change dismissal and status icon
   anchoring — working.
 - System notifications are wired with an in-panel banner and menu-bar toast fallback when
@@ -374,4 +429,5 @@ usability pass, and the plans for later releases.
 
 Bento is free software under the [GNU General Public License v3.0](LICENSE).
 You can use, study, change and share it. If you distribute a modified version,
-it must stay under the GPL and include its source code.
+it must stay under the GPL and include its source code. The attributed theme presets
+listed above are inspired by MIT-licensed upstream projects.

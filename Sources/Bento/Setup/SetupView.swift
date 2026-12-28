@@ -38,7 +38,7 @@ struct SetupView: View {
                     .foregroundStyle(Palette.secondary.opacity(0.8))
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 8)
-                ActionText(title: "Done", color: Palette.persimmon) {
+                ActionText(title: "Done", color: Palette.accent) {
                     onDone()
                 }
             }
@@ -61,7 +61,7 @@ struct SetupView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 7) {
                 RoundedRectangle(cornerRadius: 1.5, style: .continuous)
-                    .fill(Palette.persimmon)
+                    .fill(Palette.accent)
                     .frame(width: 7, height: 7)
                 Text("BENTO")
                     .font(.system(size: 9, weight: .semibold))
@@ -107,7 +107,7 @@ struct SetupView: View {
                         .labelsHidden()
                         .toggleStyle(.switch)
                         .controlSize(.small)
-                        .tint(Palette.persimmon)
+                        .tint(Palette.accent)
                         .disabled(isOnlyEnabled(feature))
                         .accessibilityLabel(L10n.format(
                             "featureToggleLabel",
@@ -163,7 +163,7 @@ struct SetupView: View {
             }
 
             Spacer().frame(height: 8)
-            Text("Change shortcuts later in Settings → hotkeys.")
+            Text("Change shortcuts later in Settings → Shortcuts.")
                 .font(Typo.caption)
                 .foregroundStyle(Palette.secondary.opacity(0.8))
                 .fixedSize(horizontal: false, vertical: true)
@@ -183,7 +183,7 @@ struct SetupView: View {
             Spacer().frame(height: 10)
 
             if notifications.authorizationStatus == .notDetermined {
-                ActionText(title: "Allow notifications", color: Palette.persimmon) {
+                ActionText(title: "Allow notifications", color: Palette.accent) {
                     notifications.requestAuthorization()
                 }
             } else if notifications.isDenied {
@@ -192,7 +192,7 @@ struct SetupView: View {
                         .font(Typo.caption)
                         .foregroundStyle(Palette.ink)
                     Spacer(minLength: 8)
-                    ActionText(title: "open notification settings", color: Palette.persimmon) {
+                    ActionText(title: "open notification settings", color: Palette.accent) {
                         notifications.openSystemSettings()
                     }
                 }
@@ -200,7 +200,7 @@ struct SetupView: View {
                 HStack(spacing: 6) {
                     Image(systemName: "bell")
                         .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(Palette.matcha)
+                        .foregroundStyle(Palette.success)
                     Text("Notifications are on")
                         .font(Typo.caption)
                         .foregroundStyle(Palette.ink)

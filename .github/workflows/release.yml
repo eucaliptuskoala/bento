@@ -79,55 +79,68 @@ jobs:
 
           Requires macOS 14 Sonoma or newer. The build is universal (Apple Silicon and Intel).
 
-          ## What's new in 0.9.3
+          ## What's new in 0.9.4
 
-          Bento now explains itself on first launch and can be tailored to the modules and
-          shortcuts you actually use.
+          Bento's visual system now has seven curated theme presets, and Settings has been
+          reorganized into a compact overview with drill-in pages; every page except Focus
+          & Breaks fits the 368 px popover, and Focus & Breaks scrolls on purpose.
 
-          ### First-run setup and modules
+          ### Theme presets
 
-          - A short, non-blocking **Bento Setup** window opens on first launch: choose
-            modules, review current shortcuts and allow notifications with context.
-          - Toggle **Focus**, **Awake**, **Devices** and **Color** in Settings or setup.
-            Hidden modules disappear from the panel, their shortcuts and menu actions stop,
-            and their data stays. At least one module stays on.
-          - Reopen setup from **Settings → system → SETUP**, **About Bento**, or the
-            right-click menu.
+          - Token-based Bento theme with seven presets: **Paper** (the default, preserving
+            the paper-and-ink identity), **Ember**, **Catppuccin**, **Everforest**,
+            **Solarized**, **Tokyo Night** and **Nord**. Each has light and
+            dark palettes plus a mini preview.
+          - Presets recolor the panel, settings, COLOR, setup and About. Native macOS style
+            stays system glass with only the glass darkening slider; controls stay flat and
+            the panel stays 312 × 368.
+          - Paper remains the default; **Reset Bento…** restores it. Custom themes, accent
+            editing and theme import stay out of 1.0.
+          - Theme credits and license links appear in the README and **About Bento**.
 
-          ### Custom hotkeys and Reset
+          ### Compact settings
 
-          - Record, validate, persist and reset global shortcuts in
-            **Settings → system → HOTKEYS**. Conflicts with another action or another app
-            show inline messages. Shortcuts are stored by key code and the optional
-            **Open Bento** action can toggle the panel.
-          - **Reset Bento…** clears settings, the color library and shortcuts, restores the
-            system language, turns off launch at login and stops timers and sleep assertions.
-          - **About Bento** now shows the privacy statement: no telemetry; the only network
-            request is the Sparkle update check.
+          - Settings opens on an overview with six pages: **Appearance**, **Focus & Breaks**,
+            **Modules**, **Shortcuts**, **System** (Startup, Language, Updates) and
+            **About & Reset** (Setup, version, Reset). Every page has a clear **back**
+            action in the header.
+          - Every existing control moved into its page. Every page except **Focus & Breaks**
+            fits the 368 px pane in English and Russian, including conditional hints for
+            login approval or errors, denied notifications and shortcut conflicts;
+            **Focus & Breaks** keeps comfortable spacing and scrolls inside the pane by
+            design.
 
           ### Русский
 
-          - При первом запуске открывается компактное окно **«Настройка Bento»**: выбор
-            модулей, текущие сочетания и запрос разрешения на уведомления с пояснением.
-          - Модули **«Фокус»**, **«Не спать»**, **«Устройства»** и **«Цвет»** включаются и
-            выключаются в настройках или при первом запуске. Скрытый модуль исчезает из
-            панели, его сочетания и действия меню отключаются, данные сохраняются; хотя бы
-            один модуль остаётся включённым.
-          - Горячие клавиши записываются, проверяются и сбрасываются в
-            **«Настройки → система → ГОРЯЧИЕ КЛАВИШИ»**. Конфликты с другими действиями и
-            приложениями показываются прямо в строке. Сочетания хранятся по коду клавиши;
-            необязательное действие **«Открыть Bento»** переключает панель.
-          - **«Сбросить Bento…»** очищает настройки, библиотеку цветов и сочетания,
-            возвращает системный язык, отключает автозапуск и останавливает таймеры и
-            удержание сна.
-          - В окне **«О Bento»** указано: телеметрии нет, единственный сетевой запрос —
-            проверка обновлений Sparkle.
+          - Визуальная система Bento получила семь подобранных тем, а настройки
+            перестроены в компактный обзор с отдельными страницами; все страницы, кроме
+            «Фокуса и перерывов», помещаются в панель 368 px, а «Фокус и перерывы»
+            прокручиваются намеренно.
+          - Темы на основе токенов: **Paper** (по умолчанию, прежний бумажно-чернильный
+            облик), **Ember**, **Catppuccin**, **Everforest**, **Solarized**,
+            **Tokyo Night** и **Nord**. У каждой есть светлая и тёмная палитра
+            и мини-превью.
+          - Темы применяются к панели, настройкам, COLOR, настройке и окну «О Bento».
+            Нативный стиль macOS остаётся системным стеклом только с регулятором
+            затемнения; элементы управления остаются плоскими, панель — 312 × 368.
+          - По умолчанию остаётся Paper; **«Сбросить Bento…»** возвращает его. Свои темы,
+            изменение акцента и импорт тем в 1.0 не входят.
+          - Авторы тем и ссылки на лицензии указаны в README и окне **«О Bento»**.
+          - Настройки открываются обзором из шести страниц: **«Оформление»**,
+            **«Фокус и перерывы»**, **«Модули»**, **«Горячие клавиши»**, **«Система»**
+            (запуск, язык, обновления) и **«О Bento и сброс»** (настройка, версия, сброс).
+            На каждой странице есть кнопка **«назад»**.
+          - Все прежние элементы управления сохранены и распределены по страницам. Все
+            страницы, кроме «Фокуса и перерывов», помещаются в панель 368 px на
+            английском и русском, включая подсказки о подтверждении входа, ошибках,
+            отключённых уведомлениях и конфликтах клавиш; «Фокус и перерывы» использует
+            более свободные отступы и прокручивается внутри панели.
 
           ## Updates
 
           Bento 0.6.0 introduced automatic updates. If you are on 0.5.0 or older, install
           this release manually once; later versions arrive through **Check for Updates…**
-          in the right-click menu or **Settings → system → Updates**.
+          in the right-click menu or **Settings → System → Updates**.
 
           ## Checksums
 

@@ -1,5 +1,6 @@
 import AppKit
 import BentoCore
+import SwiftUI
 import UserNotifications
 
 @MainActor
@@ -64,6 +65,7 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
         checkSettings(settings, defaults: testDefaults)
         checkPanelAppearance(settings, controller: controller)
         checkTheme(settings, controller: controller)
+        checkThemePresets(settings, controller: controller)
         checkPanelSizing(model, controller: controller)
         checkDurationRange(model)
         checkTimer(model, controller: controller)
@@ -76,6 +78,7 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
         checkUSB(model)
         checkNotificationDecisions()
         checkSettingsPane(model, controller: controller)
+        checkSettingsPagesFit()
         checkColorPane(model, controller: controller, defaults: testDefaults)
         checkNoticeSurfaces(model, controller: controller)
 
@@ -141,8 +144,11 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
         if settings.autoStartFocus {
             failures.append("auto-start focus should default to false")
         }
-        if settings.activeSettingsTab != .system {
-            failures.append("settings should open on the system tab")
+        if settings.themePreset != .paper {
+            failures.append("theme preset should default to Paper: \(settings.themePreset)")
+        }
+        if settings.activeSettingsPage != .overview {
+            failures.append("settings should open on the overview")
         }
         if settings.hasCompletedSetup {
             failures.append("fresh install should show first-run setup")
@@ -151,12 +157,22 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
             failures.append("all modules should be enabled by default")
         }
 
-        settings.activeSettingsTab = .focusTimer
-        let reloadedTab = SettingsStore(defaults: defaults)
-        if reloadedTab.activeSettingsTab != .system {
-            failures.append("settings tab should not persist")
+        settings.activeSettingsPage = .focusBreaks
+        let reloadedPage = SettingsStore(defaults: defaults)
+        if reloadedPage.activeSettingsPage != .overview {
+            failures.append("settings page should not persist")
         }
-        settings.activeSettingsTab = .system
+        settings.activeSettingsPage = .overview
+
+        settings.themePreset = .ember
+        let reloadedPreset = SettingsStore(defaults: defaults)
+        if reloadedPreset.themePreset != .ember {
+            failures.append("theme preset did not persist: \(reloadedPreset.themePreset)")
+        }
+        if Theme.preset != .ember {
+            failures.append("theme preset did not reach the theme layer: \(Theme.preset)")
+        }
+        settings.themePreset = .paper
 
         settings.showPanelOnLaunch = true
         settings.glassDarkening = 0.5
@@ -300,6 +316,39 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
         }
         if controller.debugPanelAppearanceName != systemAppearance {
             failures.append("panel did not return to the system appearance")
+        }
+    }
+
+    private func checkThemePresets(_ settings: SettingsStore, controller: StatusItemController) {
+        let previousPreset = settings.themePreset
+        let wasShown = controller.debugIsPopoverShown
+
+        for preset in ThemePreset.allCases {
+            settings.themePreset = preset
+            RunLoop.main.run(until: Date().addingTimeInterval(0.12))
+            if settings.themePreset != preset {
+                failures.append("preset did not stick: \(preset)")
+            }
+            if Theme.preset != preset {
+                failures.append("preset did not reach the theme layer: \(Theme.preset) vs \(preset)")
+            }
+            if wasShown && !controller.debugIsPopoverShown {
+                failures.append("popover closed while switching to \(preset)")
+            }
+        }
+
+        // Native glass ignores presets but keeps the choice for returning to Bento.
+        settings.appearance = .native
+        settings.themePreset = .nord
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        if Theme.style != .native || Theme.preset != .nord {
+            failures.append("native mode lost the stored preset")
+        }
+        settings.appearance = .bento
+        settings.themePreset = previousPreset
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        if Theme.style != .bento || Theme.preset != previousPreset {
+            failures.append("returning to Bento did not restore the preset")
         }
     }
 
@@ -788,6 +837,7 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
         defer { defaults.removePersistentDomain(forName: suite) }
 
         let store = SettingsStore(defaults: defaults)
+        store.onVisualChange = { store.applyAppearance() }
         if store.hasCompletedSetup {
             failures.append("fresh setup state should start incomplete")
         }
@@ -813,6 +863,13 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
         } else {
             failures.append("setup window was not created")
         }
+        store.themePreset = .ember
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        if Theme.preset != .ember {
+            failures.append("setup did not pick up a live preset change")
+        }
+        store.themePreset = .paper
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
         setup.close()
         RunLoop.main.run(until: Date().addingTimeInterval(0.3))
         if setup.isVisible {
@@ -830,12 +887,19 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
         setup.close()
         RunLoop.main.run(until: Date().addingTimeInterval(0.2))
 
-        let about = AboutWindowController(onOpenSetup: {})
+        let about = AboutWindowController(settings: store, onOpenSetup: {})
         about.show()
         RunLoop.main.run(until: Date().addingTimeInterval(0.3))
         if !about.isVisible {
             failures.append("About window did not open")
         }
+        store.themePreset = .nord
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        if Theme.preset != .nord {
+            failures.append("About did not pick up a live preset change")
+        }
+        store.themePreset = .paper
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
         about.close()
         RunLoop.main.run(until: Date().addingTimeInterval(0.2))
         if about.isVisible {
@@ -852,6 +916,8 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
         settings.completeSetup()
         settings.appearance = .native
         settings.theme = .dark
+        settings.themePreset = .nord
+        settings.activeSettingsPage = .shortcuts
         settings.showPanelOnLaunch = true
         settings.setFeature(.devices, enabled: false)
         settings.setHotKey(
@@ -920,6 +986,14 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
         if controller.debugIsSettingsPane || controller.debugIsColorPane {
             failures.append("reset did not return the popover to the panel")
         }
+        if settings.themePreset != .paper || Theme.preset != .paper {
+            failures.append(
+                "reset did not restore the Paper preset: \(settings.themePreset), \(Theme.preset)"
+            )
+        }
+        if settings.activeSettingsPage != .overview {
+            failures.append("reset did not return settings to the overview")
+        }
         if controller.debugIsPopoverShown {
             failures.append("reset did not close the popover before setup")
         }
@@ -938,6 +1012,9 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
         }
         if reloaded.appearance != .bento || reloaded.theme != .system {
             failures.append("reset appearance did not persist")
+        }
+        if reloaded.themePreset != .paper {
+            failures.append("reset preset did not persist: \(reloaded.themePreset)")
         }
     }
 
@@ -1057,9 +1134,24 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
             context: "settings pane"
         )
 
-        // Switching the surface style or theme from inside settings must keep
-        // the pane and its selected tab in place.
-        model.settings.activeSettingsTab = .appearance
+        for page in SettingsPage.allCases {
+            model.settings.activeSettingsPage = page
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+            if !controller.debugIsSettingsPane {
+                failures.append("settings pane closed on the \(page.rawValue) page")
+            }
+            if abs(controller.debugPopoverSize.height - PanelMetrics.settingsHeight) > 1 {
+                failures.append(
+                    "settings \(page.rawValue) page changed the pane size: \(controller.debugPopoverSize)"
+                )
+            }
+        }
+        model.settings.activeSettingsPage = .overview
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+
+        // Switching the surface style, theme or preset from inside settings must
+        // keep the pane and the selected page in place.
+        model.settings.activeSettingsPage = .appearance
         RunLoop.main.run(until: Date().addingTimeInterval(0.2))
         let previousAppearance = model.settings.appearance
         model.settings.appearance = .native
@@ -1067,8 +1159,8 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
         if !controller.debugIsSettingsPane {
             failures.append("settings pane closed during a surface style switch")
         }
-        if model.settings.activeSettingsTab != .appearance {
-            failures.append("surface style switch reset the settings tab")
+        if model.settings.activeSettingsPage != .appearance {
+            failures.append("surface style switch reset the settings page")
         }
         if abs(controller.debugPopoverSize.height - PanelMetrics.settingsHeight) > 1 {
             failures.append("settings pane resized during a surface style switch")
@@ -1088,8 +1180,8 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
         if !controller.debugIsSettingsPane {
             failures.append("settings pane closed during a theme switch")
         }
-        if model.settings.activeSettingsTab != .appearance {
-            failures.append("theme switch reset the settings tab")
+        if model.settings.activeSettingsPage != .appearance {
+            failures.append("theme switch reset the settings page")
         }
         if NSApp.appearance?.name != .darkAqua {
             failures.append("theme switch did not force the dark appearance")
@@ -1103,8 +1195,31 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
             topEdge: startWindow.maxY,
             context: "settings theme switch"
         )
+
+        let previousPreset = model.settings.themePreset
+        model.settings.themePreset = .tokyoNight
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        if !controller.debugIsSettingsPane {
+            failures.append("settings pane closed during a preset switch")
+        }
+        if model.settings.activeSettingsPage != .appearance {
+            failures.append("preset switch reset the settings page")
+        }
+        if Theme.preset != .tokyoNight {
+            failures.append("preset switch did not reach the theme layer")
+        }
+        if abs(controller.debugPopoverSize.height - PanelMetrics.settingsHeight) > 1 {
+            failures.append("settings pane resized during a preset switch")
+        }
+        checkPopoverGeometry(
+            controller,
+            contentOrigin: startContent.origin,
+            topEdge: startWindow.maxY,
+            context: "settings preset switch"
+        )
         model.settings.theme = previousTheme
-        model.settings.activeSettingsTab = .system
+        model.settings.themePreset = previousPreset
+        model.settings.activeSettingsPage = .overview
         RunLoop.main.run(until: Date().addingTimeInterval(0.3))
 
         controller.showPanel()
@@ -1146,6 +1261,138 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
             topEdge: startWindow.maxY,
             context: "reopened panel"
         )
+    }
+
+    private func checkSettingsPagesFit() {
+        let suiteName = "Bento.SelfTest.Layout"
+        guard let defaults = UserDefaults(suiteName: suiteName) else {
+            failures.append("could not create layout test defaults")
+            return
+        }
+        defaults.removePersistentDomain(forName: suiteName)
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let probe = SettingsStore(defaults: defaults)
+        probe.appearance = .bento
+        probe.themePreset = .paper
+        Theme.style = .bento
+        Theme.preset = .paper
+
+        let contentWidth = SettingsLayout.contentWidth
+        // The pane reserves one point below the content for the scroll fallback.
+        let maxHeight = SettingsLayout.contentHeight - 1
+
+        func fittedHeight(
+            page: SettingsPage,
+            loginItem: LoginItemModel,
+            updater: UpdaterSettingsModel,
+            notifications: NotificationService
+        ) -> CGFloat {
+            probe.activeSettingsPage = page
+            let view = SettingsView(
+                settings: probe,
+                loginItem: loginItem,
+                updater: updater,
+                notifications: notifications,
+                onOpenSetup: {},
+                onResetBento: {}
+            )
+            .frame(width: contentWidth, alignment: .topLeading)
+            let hosting = NSHostingView(rootView: view)
+            hosting.frame = NSRect(x: 0, y: 0, width: contentWidth, height: 1200)
+            hosting.layoutSubtreeIfNeeded()
+            return ceil(hosting.fittingSize.height)
+        }
+
+        func check(
+            _ context: String,
+            page: SettingsPage,
+            loginItem: LoginItemModel? = nil,
+            updater: UpdaterSettingsModel? = nil,
+            notifications: NotificationService? = nil,
+            scrolls: Bool = false
+        ) {
+            let height = fittedHeight(
+                page: page,
+                loginItem: loginItem ?? LoginItemModel(
+                    controller: PreviewLoginItemController()
+                ),
+                updater: updater ?? UpdaterSettingsModel(
+                    updater: PreviewUpdaterController()
+                ),
+                notifications: notifications ?? NotificationService(
+                    authorizationStatus: .authorized
+                )
+            )
+            if scrolls {
+                if height <= SettingsLayout.contentHeight {
+                    failures.append(
+                        "\(context) settings page is expected to scroll, but fits \(Int(height)) pt"
+                    )
+                }
+            } else if height > maxHeight {
+                failures.append(
+                    "\(context) settings page needs \(Int(height)) pt, limit \(Int(maxHeight)) pt"
+                )
+            }
+        }
+
+        for page in SettingsPage.allCases {
+            check(
+                page.rawValue,
+                page: page,
+                scrolls: page == .focusBreaks
+            )
+        }
+
+        // Native style replaces the theme/presets sections with glass darkening.
+        probe.appearance = .native
+        check("native appearance", page: .appearance)
+        probe.appearance = .bento
+
+        // Conditional hints: login approval, login error, denied notifications,
+        // disabled modules and shortcut registration failure.
+        check(
+            "system approval + denied notifications",
+            page: .system,
+            loginItem: LoginItemModel(
+                controller: PreviewLoginItemController(status: .requiresApproval)
+            ),
+            notifications: NotificationService(authorizationStatus: .denied)
+        )
+        check(
+            "system denied notifications",
+            page: .system,
+            notifications: NotificationService(authorizationStatus: .denied)
+        )
+
+        let failing = LoginItemModel(
+            controller: PreviewLoginItemController(
+                status: .notRegistered,
+                registerError: NSError(
+                    domain: "Bento.SelfTest",
+                    code: 1,
+                    userInfo: [
+                        NSLocalizedDescriptionKey:
+                            "The operation could not be completed because the login item is not available in System Settings."
+                    ]
+                )
+            )
+        )
+        failing.setEnabled(true)
+        if failing.lastError == nil {
+            failures.append("login item error fixture did not produce a message")
+        }
+        check("system login error", page: .system, loginItem: failing)
+
+        probe.setFeature(.color, enabled: false)
+        probe.setHotKeyRegistrationFailures([.focus, .color])
+        check("shortcuts with disabled module + registration failure", page: .shortcuts)
+        check("modules with one disabled", page: .modules)
+        probe.setFeature(.color, enabled: true)
+        probe.setHotKeyRegistrationFailures([])
+        probe.appearance = .bento
+        probe.themePreset = .paper
     }
 
     private func checkColorPane(

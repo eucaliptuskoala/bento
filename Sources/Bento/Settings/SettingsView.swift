@@ -10,411 +10,47 @@ struct SettingsView: View {
     var onOpenSetup: () -> Void = {}
     var onResetBento: () -> Void = {}
 
+    @ViewBuilder
     var body: some View {
-        switch settings.activeSettingsTab {
-        case .system:
-            VStack(alignment: .leading, spacing: 20) {
-                GeneralSettingsSection(settings: settings, loginItem: loginItem)
-
-                Hairline()
-                ModulesSettingsSection(settings: settings)
-
-                Hairline()
-                HotKeysSettingsSection(settings: settings)
-
-                Hairline()
-                LanguageSettingsSection(defaults: settings.defaults)
-
-                if notifications.isDenied {
-                    NotificationDeniedHint(notifications: notifications)
-                }
-
-                if let updater {
-                    Hairline()
-                    UpdatesSettingsSection(updater: updater)
-                }
-
-                Hairline()
-                SetupSettingsSection(onOpenSetup: onOpenSetup)
-
-                Hairline()
-                ResetSettingsSection(onResetBento: onResetBento)
-            }
+        switch settings.activeSettingsPage {
+        case .overview:
+            SettingsOverviewView(settings: settings)
         case .appearance:
-            AppearanceSection(settings: settings)
-        case .focusTimer:
-            VStack(alignment: .leading, spacing: 20) {
-                FocusPresetsSection(settings: settings)
-                Hairline()
-                BreaksSection(settings: settings)
-                Hairline()
-                SoundSection(settings: settings)
-            }
-        }
-    }
-}
-
-private struct GeneralSettingsSection: View {
-    @ObservedObject var settings: SettingsStore
-    let loginItem: LoginItemModel?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            SectionHeader("STARTUP")
-            Spacer().frame(height: 10)
-
-            if let loginItem {
-                SettingsToggleRow(
-                    title: "Launch at login",
-                    isOn: Binding(
-                        get: { loginItem.isEnabled },
-                        set: { loginItem.setEnabled($0) }
-                    ),
-                    accessibilityLabel: "Launch Bento at login"
-                )
-
-                if loginItem.needsApproval {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("macOS needs approval in System Settings → General → Login Items.")
-                            .font(Typo.caption)
-                            .foregroundStyle(Palette.secondary)
-                        ActionText(title: "open login items", color: Palette.persimmon) {
-                            loginItem.openSystemSettings()
-                        }
-                    }
-                    .padding(.top, 8)
-                }
-
-                if let error = loginItem.lastError {
-                    Text(error)
-                        .font(Typo.caption)
-                        .foregroundStyle(Palette.persimmon)
-                        .padding(.top, 8)
-                }
-
-                Spacer().frame(height: 12)
-            }
-
-            SettingsToggleRow(
-                title: "Show panel on launch",
-                isOn: $settings.showPanelOnLaunch,
-                accessibilityLabel: "Show the Bento panel when the app launches"
+            AppearanceSettingsPage(settings: settings)
+        case .focusBreaks:
+            FocusBreaksSettingsPage(settings: settings)
+        case .modules:
+            ModulesSettingsPage(settings: settings)
+        case .shortcuts:
+            ShortcutsSettingsPage(settings: settings)
+        case .system:
+            SystemSettingsPage(
+                settings: settings,
+                loginItem: loginItem,
+                updater: updater,
+                notifications: notifications
+            )
+        case .aboutReset:
+            AboutResetSettingsPage(
+                onOpenSetup: onOpenSetup,
+                onResetBento: onResetBento
             )
         }
-        .onAppear {
-            loginItem?.refresh()
-        }
     }
 }
 
-private struct ModulesSettingsSection: View {
+// MARK: - Appearance
+
+private struct AppearanceSettingsPage: View {
     @ObservedObject var settings: SettingsStore
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            SectionHeader("MODULES")
-            Spacer().frame(height: 10)
-
-            VStack(alignment: .leading, spacing: 10) {
-                ForEach(AppFeature.allCases) { feature in
-                    HStack(alignment: .top, spacing: 10) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(L10n.t(feature.title))
-                                .font(Typo.body)
-                                .foregroundStyle(Palette.ink)
-                            Text(L10n.t(feature.summary))
-                                .font(Typo.caption)
-                                .foregroundStyle(Palette.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-
-                        Spacer(minLength: 8)
-
-                        Toggle("", isOn: Binding(
-                            get: { settings.isFeatureEnabled(feature) },
-                            set: { _ = settings.setFeature(feature, enabled: $0) }
-                        ))
-                        .labelsHidden()
-                        .toggleStyle(.switch)
-                        .controlSize(.small)
-                        .tint(Palette.persimmon)
-                        .disabled(isOnlyEnabled(feature))
-                        .accessibilityLabel(L10n.format(
-                            "featureToggleLabel",
-                            L10n.t(feature.title)
-                        ))
-                    }
-                }
-            }
-
-            Spacer().frame(height: 8)
-            Text("At least one module stays on.")
-                .font(Typo.caption)
-                .foregroundStyle(Palette.secondary.opacity(0.8))
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    private func isOnlyEnabled(_ feature: AppFeature) -> Bool {
-        settings.isFeatureEnabled(feature) && settings.enabledFeatures.count <= 1
-    }
-}
-
-private struct HotKeysSettingsSection: View {
-    @ObservedObject var settings: SettingsStore
-    @StateObject private var recorder = HotKeyRecorderController()
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            SectionHeader("HOTKEYS")
-            Spacer().frame(height: 10)
-
-            VStack(alignment: .leading, spacing: 10) {
-                ForEach(HotKeyAction.allCases) { action in
-                    HotKeyRecorderRow(
-                        action: action,
-                        settings: settings,
-                        recorder: recorder
-                    )
-                }
-            }
-
-            Spacer().frame(height: 8)
-            Text("Shortcuts work system-wide. Delete clears a shortcut while recording.")
-                .font(Typo.caption)
-                .foregroundStyle(Palette.secondary.opacity(0.8))
-                .fixedSize(horizontal: false, vertical: true)
-
-            Spacer().frame(height: 10)
-            ActionText(title: "reset to defaults", color: Palette.persimmon) {
-                recorder.cancel()
-                recorder.clearMessage()
-                settings.resetHotKeys()
-            }
-        }
-    }
-}
-
-private struct HotKeyRecorderRow: View {
-    let action: HotKeyAction
-    @ObservedObject var settings: SettingsStore
-    @ObservedObject var recorder: HotKeyRecorderController
-
-    private var shortcut: HotKeyShortcut? {
-        settings.hotKey(for: action)
-    }
-
-    private var isAvailable: Bool {
-        action.isAvailable(in: settings.enabledFeatures)
-    }
-
-    private var isRecording: Bool {
-        recorder.isRecording(action)
-    }
-
-    private var displayText: String {
-        if isRecording {
-            return L10n.t("press keys…")
-        }
-        guard let shortcut else {
-            return L10n.t("Not set")
-        }
-        return HotKeyDisplay.string(for: shortcut)
-    }
-
-    private var failureMessage: String? {
-        if let message = recorder.message(for: action) {
-            return message
-        }
-        if settings.hotKeyRegistrationFailures.contains(action) {
-            return L10n.t("macOS could not register this shortcut. Another app may be using it.")
-        }
-        return nil
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .center, spacing: 8) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(L10n.t(action.title))
-                        .font(Typo.body)
-                        .foregroundStyle(isAvailable ? Palette.ink : Palette.secondary)
-                        .lineLimit(2)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if let feature = action.requiredFeature,
-                       !settings.isFeatureEnabled(feature) {
-                        Text(L10n.format("featureOffNote", L10n.t(feature.title)))
-                            .font(Typo.caption)
-                            .foregroundStyle(Palette.secondary.opacity(0.8))
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .layoutPriority(1)
-
-                if shortcut != nil {
-                    ActionText(
-                        title: "clear shortcut",
-                        color: isAvailable ? Palette.secondary : Palette.secondary.opacity(0.35)
-                    ) {
-                        recorder.clearShortcut(for: action, settings: settings)
-                    }
-                    .fixedSize()
-                    .disabled(!isAvailable)
-                    .help(L10n.format(
-                        "Clear shortcut for %@",
-                        L10n.t(action.title)
-                    ))
-                    .accessibilityLabel(L10n.format(
-                        "Clear shortcut for %@",
-                        L10n.t(action.title)
-                    ))
-                }
-
-                Button {
-                    recorder.toggle(action: action, settings: settings)
-                } label: {
-                    Text(displayText)
-                        .font(Typo.monoSmall)
-                        .foregroundStyle(
-                            isRecording
-                                ? Palette.persimmon
-                                : (shortcut == nil || !isAvailable ? Palette.secondary : Palette.ink)
-                        )
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                        .frame(width: 92, height: 24)
-                        .background(
-                            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .fill(
-                                    isRecording
-                                        ? Palette.selection
-                                        : Palette.card
-                                )
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .stroke(
-                                    isRecording
-                                        ? Palette.persimmon.opacity(0.6)
-                                        : Palette.hairline,
-                                    lineWidth: 0.5
-                                )
-                        )
-                        .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-                }
-                .buttonStyle(.plain)
-                .disabled(!isAvailable && !isRecording)
-                .help(L10n.format("Record shortcut for %@", L10n.t(action.title)))
-                .accessibilityLabel(L10n.format(
-                    "Record shortcut for %@",
-                    L10n.t(action.title)
-                ))
-                .accessibilityValue(displayText)
-            }
-
-            if let failureMessage {
-                Text(failureMessage)
-                    .font(Typo.caption)
-                    .foregroundStyle(Palette.persimmon)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .onChange(of: settings.hotKeyBindings) { _, _ in
-            recorder.clearMessage()
-        }
-        .onDisappear {
-            if isRecording {
-                recorder.cancel()
-            }
-        }
-    }
-}
-
-private struct SetupSettingsSection: View {
-    let onOpenSetup: () -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            SectionHeader("SETUP")
-            Spacer().frame(height: 10)
-
-            Text("Choose modules, review shortcuts and allow notifications.")
-                .font(Typo.caption)
-                .foregroundStyle(Palette.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-
-            Spacer().frame(height: 10)
-            ActionText(title: "open setup", color: Palette.persimmon) {
-                onOpenSetup()
-            }
-        }
-    }
-}
-
-private struct ResetSettingsSection: View {
-    let onResetBento: () -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            SectionHeader("RESET")
-            Spacer().frame(height: 10)
-
-            Text("Clears settings, colors and shortcuts, turns off launch at login and stops timers.")
-                .font(Typo.caption)
-                .foregroundStyle(Palette.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-
-            Spacer().frame(height: 10)
-            ActionText(title: "Reset Bento…", color: Palette.persimmon) {
-                onResetBento()
-            }
-        }
-    }
-}
-
-private struct LanguageSettingsSection: View {
-    @StateObject private var language: LanguageSettingsModel
-
-    init(defaults: UserDefaults) {
-        _language = StateObject(wrappedValue: LanguageSettingsModel(defaults: defaults))
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            SectionHeader("LANGUAGE")
-            Spacer().frame(height: 10)
-
-            HStack(spacing: 8) {
-                ForEach(AppLanguage.allCases) { option in
-                    Chip(
-                        title: option.title,
-                        isSelected: language.language == option
-                    ) {
-                        language.select(option)
-                    }
-                }
-            }
-
-            Text("Changes apply after Bento relaunches.")
-                .font(Typo.caption)
-                .foregroundStyle(Palette.secondary.opacity(0.8))
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 8)
-        }
-    }
-}
-
-private struct AppearanceSection: View {
-    @ObservedObject var settings: SettingsStore
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
+        VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 0) {
                 SectionHeader("STYLE")
-                Spacer().frame(height: 10)
+                Spacer().frame(height: 7)
 
-                HStack(spacing: 8) {
+                HStack(spacing: 6) {
                     ForEach(AppearanceMode.allCases) { mode in
                         Chip(
                             title: mode.title.lowercased(),
@@ -426,27 +62,23 @@ private struct AppearanceSection: View {
                     }
                 }
 
+                Spacer().frame(height: 4)
+
                 Text(settings.appearance == .native
                     ? "Follows the macOS appearance."
                     : "Uses the theme below.")
                     .font(Typo.caption)
                     .foregroundStyle(Palette.secondary.opacity(0.8))
-                    .padding(.top, 8)
-
-                if settings.appearance == .native {
-                    Spacer().frame(height: 12)
-                    glassDarkeningSlider
-                }
             }
 
-            if settings.appearance == .bento {
-                Hairline()
-
+            if settings.appearance == .native {
+                GlassDarkeningControl(settings: settings)
+            } else {
                 VStack(alignment: .leading, spacing: 0) {
                     SectionHeader("THEME")
-                    Spacer().frame(height: 10)
+                    Spacer().frame(height: 7)
 
-                    HStack(spacing: 8) {
+                    HStack(spacing: 6) {
                         ForEach(ThemeMode.allCases) { mode in
                             Chip(
                                 title: mode.title,
@@ -454,21 +86,29 @@ private struct AppearanceSection: View {
                             ) {
                                 settings.theme = mode
                             }
-                            .accessibilityLabel(L10n.format("%@ theme", mode.title))
+                            .accessibilityLabel(L10n.format("%@ theme", L10n.t(mode.title)))
                         }
                     }
+
+                    Spacer().frame(height: 4)
 
                     Text("System follows macOS. Light and dark apply to the Bento style.")
                         .font(Typo.caption)
                         .foregroundStyle(Palette.secondary.opacity(0.8))
-                        .padding(.top, 8)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
+
+                ThemePresetsSection(settings: settings)
             }
         }
     }
+}
 
-    private var glassDarkeningSlider: some View {
-        VStack(alignment: .leading, spacing: 6) {
+private struct GlassDarkeningControl: View {
+    @ObservedObject var settings: SettingsStore
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 7) {
             HStack {
                 Text("GLASS DARKENING")
                     .font(Typo.caption)
@@ -487,7 +127,7 @@ private struct AppearanceSection: View {
                 in: 0...1
             )
             .controlSize(.small)
-            .tint(Palette.persimmon)
+            .tint(Palette.accent)
             .accessibilityLabel(L10n.t("Glass darkening"))
             .accessibilityValue(L10n.format(
                 "%lld percent",
@@ -505,6 +145,94 @@ private struct AppearanceSection: View {
     }
 }
 
+private struct ThemePresetsSection: View {
+    @ObservedObject var settings: SettingsStore
+
+    private let columns = Array(
+        repeating: GridItem(.flexible(), spacing: 6),
+        count: 4
+    )
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SectionHeader("PRESETS", trailing: "light + dark")
+            Spacer().frame(height: 7)
+
+            LazyVGrid(columns: columns, spacing: 8) {
+                ForEach(ThemePreset.allCases) { preset in
+                    ThemePresetCell(
+                        preset: preset,
+                        isSelected: settings.themePreset == preset
+                    ) {
+                        settings.themePreset = preset
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct ThemePresetCell: View {
+    let preset: ThemePreset
+    let isSelected: Bool
+    let action: () -> Void
+
+    @StateObject private var hover = HoverState()
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 4) {
+                ThemePresetPreview(preset: preset, height: 26)
+                Text(preset.title)
+                    .font(.system(size: 10, weight: isSelected ? .semibold : .regular))
+                    .foregroundStyle(isSelected ? Palette.ink : Palette.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+            }
+            .padding(5)
+            .frame(maxWidth: .infinity)
+            .background(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(cellBackground)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .stroke(
+                        isSelected ? Palette.accent : Color.clear,
+                        lineWidth: 1
+                    )
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .onHover { hover.isHovering = $0 }
+        .accessibilityLabel(L10n.format("Theme preset %@", preset.title))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private var cellBackground: Color {
+        if isSelected {
+            return Palette.selection
+        }
+        return hover.isHovering ? Palette.selection.opacity(0.6) : .clear
+    }
+}
+
+// MARK: - Focus & Breaks
+
+private struct FocusBreaksSettingsPage: View {
+    @ObservedObject var settings: SettingsStore
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            FocusPresetsSection(settings: settings)
+            BreaksSection(settings: settings)
+            SoundSection(settings: settings)
+        }
+        .padding(.bottom, 14)
+    }
+}
+
 private struct FocusPresetsSection: View {
     @ObservedObject var settings: SettingsStore
 
@@ -515,7 +243,7 @@ private struct FocusPresetsSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             SectionHeader("FOCUS PRESETS", trailing: "1–120 min")
-            Spacer().frame(height: 10)
+            Spacer().frame(height: 8)
 
             HStack(spacing: 8) {
                 ForEach(0..<3, id: \.self) { index in
@@ -563,7 +291,7 @@ private struct BreaksSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             SectionHeader("BREAKS", trailing: "short + long")
-            Spacer().frame(height: 10)
+            Spacer().frame(height: 8)
 
             NumberStepperRow(
                 title: "short break",
@@ -596,7 +324,7 @@ private struct BreaksSection: View {
                 settings.longBreakEvery = cycles
             }
 
-            Spacer().frame(height: 12)
+            Spacer().frame(height: 10)
 
             SettingsToggleRow(
                 title: "Auto-start focus after break",
@@ -667,7 +395,7 @@ private struct StepButton: View {
                 .font(.system(size: 9, weight: .bold))
                 .foregroundStyle(
                     enabled
-                        ? (hover.isHovering ? Palette.persimmon : Palette.secondary)
+                        ? (hover.isHovering ? Palette.accent : Palette.secondary)
                         : Palette.hairline
                 )
                 .frame(width: 20, height: 20)
@@ -688,49 +416,13 @@ private struct StepButton: View {
     }
 }
 
-private struct NotificationDeniedHint: View {
-    @ObservedObject var notifications: NotificationService
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            HStack(spacing: 6) {
-                Image(systemName: "bell.slash")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(Palette.persimmon)
-                Text("Notifications are off")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(Palette.ink)
-            }
-
-            Text("Bento will show USB and timer messages inside the panel instead.")
-                .font(Typo.caption)
-                .foregroundStyle(Palette.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-
-            ActionText(title: "open notification settings", color: Palette.persimmon) {
-                notifications.openSystemSettings()
-            }
-        }
-        .padding(10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .fill(Palette.card)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .stroke(Palette.hairline, lineWidth: 0.5)
-        )
-    }
-}
-
 private struct SoundSection: View {
     @ObservedObject var settings: SettingsStore
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             SectionHeader("SOUND")
-            Spacer().frame(height: 10)
+            Spacer().frame(height: 8)
 
             HStack(spacing: 12) {
                 soundMenu
@@ -745,7 +437,7 @@ private struct SoundSection: View {
             Text("Plays when a focus session ends.")
                 .font(Typo.caption)
                 .foregroundStyle(Palette.secondary.opacity(0.8))
-                .padding(.top, 10)
+                .padding(.top, 6)
         }
     }
 
@@ -760,7 +452,7 @@ private struct SoundSection: View {
         .font(Typo.body)
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
-        .frame(width: 150, height: 26)
+        .frame(width: 150, height: 24)
         .background(
             RoundedRectangle(cornerRadius: 7, style: .continuous)
                 .fill(Palette.card)
@@ -777,100 +469,6 @@ private struct SoundSection: View {
                 .stroke(Palette.hairline, lineWidth: 0.5)
         )
         .fixedSize()
-    }
-}
-
-private struct UpdatesSettingsSection: View {
-    @ObservedObject var updater: UpdaterSettingsModel
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            SectionHeader("UPDATES")
-            Spacer().frame(height: 10)
-
-            SettingsToggleRow(
-                title: "Check for updates automatically",
-                isOn: Binding(
-                    get: { updater.automaticallyChecksForUpdates },
-                    set: { updater.setAutomaticallyChecksForUpdates($0) }
-                ),
-                accessibilityLabel: "Check for updates automatically"
-            )
-
-            Spacer().frame(height: 10)
-
-            HStack(spacing: 12) {
-                Button("check now") {
-                    updater.checkForUpdates()
-                }
-                .buttonStyle(.plain)
-                .font(Typo.action)
-                .foregroundStyle(
-                    updater.canCheckForUpdates ? Palette.persimmon : Palette.secondary
-                )
-                .disabled(!updater.canCheckForUpdates)
-                .accessibilityLabel(L10n.t("Check for updates now"))
-
-                Spacer(minLength: 0)
-            }
-
-            Spacer().frame(height: 6)
-
-            Text(lastCheckedText)
-                .font(Typo.caption)
-                .foregroundStyle(Palette.secondary)
-
-            Spacer().frame(height: 4)
-
-            Text(versionText)
-                .font(Typo.caption)
-                .foregroundStyle(Palette.secondary.opacity(0.8))
-        }
-    }
-
-    private var lastCheckedText: String {
-        guard let date = updater.lastUpdateCheckDate else {
-            return L10n.t("never checked")
-        }
-        let formatter = DateFormatter()
-        formatter.dateStyle = .medium
-        formatter.timeStyle = .short
-        formatter.locale = L10n.locale
-        return L10n.format("last checked %@", formatter.string(from: date))
-    }
-
-    private var versionText: String {
-        let version = Bundle.main.object(
-            forInfoDictionaryKey: "CFBundleShortVersionString"
-        ) as? String ?? L10n.t("development")
-        let build = Bundle.main.object(
-            forInfoDictionaryKey: "CFBundleVersion"
-        ) as? String ?? "—"
-        return "Bento \(version) (\(build))"
-    }
-}
-
-private struct SettingsToggleRow: View {
-    let title: String
-    let isOn: Binding<Bool>
-    let accessibilityLabel: String
-
-    var body: some View {
-        HStack(spacing: 12) {
-            Text(L10n.t(title))
-                .font(Typo.body)
-                .foregroundStyle(Palette.ink)
-                .accessibilityHidden(true)
-
-            Spacer(minLength: 8)
-
-            Toggle("", isOn: isOn)
-                .labelsHidden()
-                .toggleStyle(.switch)
-                .controlSize(.small)
-                .tint(Palette.persimmon)
-                .accessibilityLabel(L10n.t(accessibilityLabel))
-        }
     }
 }
 
@@ -893,21 +491,21 @@ private struct PresetSlot: View {
     }
 
     private var border: Color {
-        isSelected ? Palette.persimmon.opacity(0.55) : Palette.hairline
+        isSelected ? Palette.accent.opacity(0.55) : Palette.hairline
     }
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 1) {
+            VStack(spacing: 0) {
                 Text("\(value)")
                     .font(Typo.presetValue)
-                    .foregroundStyle(isSelected ? Palette.persimmon : Palette.ink)
+                    .foregroundStyle(isSelected ? Palette.accent : Palette.ink)
                 Text("min")
                     .font(Typo.caption)
                     .foregroundStyle(Palette.secondary)
             }
             .frame(maxWidth: .infinity)
-            .frame(height: 52)
+            .frame(height: 44)
             .background(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .fill(fill)
@@ -926,5 +524,514 @@ private struct PresetSlot: View {
             value
         ))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+// MARK: - Modules
+
+private struct ModulesSettingsPage: View {
+    @ObservedObject var settings: SettingsStore
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 14) {
+                ForEach(AppFeature.allCases) { feature in
+                    HStack(alignment: .top, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(L10n.t(feature.title))
+                                .font(Typo.body)
+                                .foregroundStyle(Palette.ink)
+                            Text(L10n.t(feature.summary))
+                                .font(Typo.caption)
+                                .foregroundStyle(Palette.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+
+                        Spacer(minLength: 8)
+
+                        Toggle("", isOn: Binding(
+                            get: { settings.isFeatureEnabled(feature) },
+                            set: { _ = settings.setFeature(feature, enabled: $0) }
+                        ))
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                        .controlSize(.small)
+                        .tint(Palette.accent)
+                        .disabled(isOnlyEnabled(feature))
+                        .accessibilityLabel(L10n.format(
+                            "featureToggleLabel",
+                            L10n.t(feature.title)
+                        ))
+                    }
+                }
+            }
+
+            Spacer().frame(height: 12)
+            Text("At least one module stays on.")
+                .font(Typo.caption)
+                .foregroundStyle(Palette.secondary.opacity(0.8))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func isOnlyEnabled(_ feature: AppFeature) -> Bool {
+        settings.isFeatureEnabled(feature) && settings.enabledFeatures.count <= 1
+    }
+}
+
+// MARK: - Shortcuts
+
+private struct ShortcutsSettingsPage: View {
+    @ObservedObject var settings: SettingsStore
+    @StateObject private var recorder = HotKeyRecorderController()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 12) {
+                ForEach(HotKeyAction.allCases) { action in
+                    HotKeyRecorderRow(
+                        action: action,
+                        settings: settings,
+                        recorder: recorder
+                    )
+                }
+            }
+
+            Spacer().frame(height: 10)
+            Text("Shortcuts work system-wide. Delete clears a shortcut while recording.")
+                .font(Typo.caption)
+                .foregroundStyle(Palette.secondary.opacity(0.8))
+                .fixedSize(horizontal: false, vertical: true)
+
+            Spacer().frame(height: 10)
+            ActionText(title: "reset to defaults", color: Palette.accent) {
+                recorder.cancel()
+                recorder.clearMessage()
+                settings.resetHotKeys()
+            }
+        }
+    }
+}
+
+private struct HotKeyRecorderRow: View {
+    let action: HotKeyAction
+    @ObservedObject var settings: SettingsStore
+    @ObservedObject var recorder: HotKeyRecorderController
+
+    private var shortcut: HotKeyShortcut? {
+        settings.hotKey(for: action)
+    }
+
+    private var isAvailable: Bool {
+        action.isAvailable(in: settings.enabledFeatures)
+    }
+
+    private var isRecording: Bool {
+        recorder.isRecording(action)
+    }
+
+    private var displayText: String {
+        if isRecording {
+            return L10n.t("press keys…")
+        }
+        guard let shortcut else {
+            return L10n.t("Not set")
+        }
+        return HotKeyDisplay.string(for: shortcut)
+    }
+
+    private var failureMessage: String? {
+        if let message = recorder.message(for: action) {
+            return message
+        }
+        if settings.hotKeyRegistrationFailures.contains(action) {
+            return L10n.t("macOS could not register this shortcut. Another app may be using it.")
+        }
+        return nil
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .center, spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L10n.t(action.title))
+                        .font(Typo.body)
+                        .foregroundStyle(isAvailable ? Palette.ink : Palette.secondary)
+                        .lineLimit(2)
+                    if let feature = action.requiredFeature,
+                       !settings.isFeatureEnabled(feature) {
+                        Text(L10n.format("featureOffNote", L10n.t(feature.title)))
+                            .font(Typo.caption)
+                            .foregroundStyle(Palette.secondary.opacity(0.8))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .layoutPriority(1)
+
+                if shortcut != nil {
+                    ActionText(
+                        title: "clear shortcut",
+                        color: isAvailable ? Palette.secondary : Palette.secondary.opacity(0.35)
+                    ) {
+                        recorder.clearShortcut(for: action, settings: settings)
+                    }
+                    .fixedSize()
+                    .disabled(!isAvailable)
+                    .help(L10n.format(
+                        "Clear shortcut for %@",
+                        L10n.t(action.title)
+                    ))
+                    .accessibilityLabel(L10n.format(
+                        "Clear shortcut for %@",
+                        L10n.t(action.title)
+                    ))
+                }
+
+                Button {
+                    recorder.toggle(action: action, settings: settings)
+                } label: {
+                    Text(displayText)
+                        .font(Typo.monoSmall)
+                        .foregroundStyle(
+                            isRecording
+                                ? Palette.accent
+                                : (shortcut == nil || !isAvailable ? Palette.secondary : Palette.ink)
+                        )
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .frame(width: 92, height: 24)
+                        .background(
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .fill(
+                                    isRecording
+                                        ? Palette.selection
+                                        : Palette.card
+                                )
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .stroke(
+                                    isRecording
+                                        ? Palette.accent.opacity(0.6)
+                                        : Palette.hairline,
+                                    lineWidth: 0.5
+                                )
+                        )
+                        .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .disabled(!isAvailable && !isRecording)
+                .help(L10n.format("Record shortcut for %@", L10n.t(action.title)))
+                .accessibilityLabel(L10n.format(
+                    "Record shortcut for %@",
+                    L10n.t(action.title)
+                ))
+                .accessibilityValue(displayText)
+            }
+
+            if let failureMessage {
+                Text(failureMessage)
+                    .font(Typo.caption)
+                    .foregroundStyle(Palette.accent)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .onChange(of: settings.hotKeyBindings) { _, _ in
+            recorder.clearMessage()
+        }
+        .onDisappear {
+            if isRecording {
+                recorder.cancel()
+            }
+        }
+    }
+}
+
+// MARK: - System
+
+private struct SystemSettingsPage: View {
+    @ObservedObject var settings: SettingsStore
+    let loginItem: LoginItemModel?
+    let updater: UpdaterSettingsModel?
+    @ObservedObject var notifications: NotificationService
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            StartupSettingsSection(loginItem: loginItem, settings: settings)
+            LanguageSettingsSection(defaults: settings.defaults)
+            if notifications.isDenied {
+                NotificationDeniedHint(notifications: notifications)
+            }
+            if let updater {
+                UpdatesSettingsSection(updater: updater)
+            }
+        }
+    }
+}
+
+private struct StartupSettingsSection: View {
+    let loginItem: LoginItemModel?
+    @ObservedObject var settings: SettingsStore
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SectionHeader("STARTUP")
+            Spacer().frame(height: 4)
+
+            if let loginItem {
+                SettingsToggleRow(
+                    title: "Launch at login",
+                    isOn: Binding(
+                        get: { loginItem.isEnabled },
+                        set: { loginItem.setEnabled($0) }
+                    ),
+                    accessibilityLabel: "Launch Bento at login"
+                )
+
+                if loginItem.needsApproval {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text("macOS needs approval in System Settings → General → Login Items.")
+                            .font(Typo.caption)
+                            .foregroundStyle(Palette.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 4)
+                        ActionText(title: "open", color: Palette.accent) {
+                            loginItem.openSystemSettings()
+                        }
+                        .fixedSize()
+                        .accessibilityLabel(L10n.t("open login items"))
+                    }
+                    .padding(.top, 2)
+                } else if let error = loginItem.lastError {
+                    Text(error)
+                        .font(Typo.caption)
+                        .foregroundStyle(Palette.accent)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 3)
+                }
+
+                Spacer().frame(height: 4)
+            }
+
+            SettingsToggleRow(
+                title: "Show panel on launch",
+                isOn: $settings.showPanelOnLaunch,
+                accessibilityLabel: "Show the Bento panel when the app launches"
+            )
+        }
+        .onAppear {
+            loginItem?.refresh()
+        }
+    }
+}
+
+private struct LanguageSettingsSection: View {
+    @StateObject private var language: LanguageSettingsModel
+
+    init(defaults: UserDefaults) {
+        _language = StateObject(wrappedValue: LanguageSettingsModel(defaults: defaults))
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SectionHeader("LANGUAGE")
+            Spacer().frame(height: 4)
+
+            HStack(spacing: 6) {
+                ForEach(AppLanguage.allCases) { option in
+                    Chip(
+                        title: option.title,
+                        isSelected: language.language == option
+                    ) {
+                        language.select(option)
+                    }
+                }
+            }
+
+            Spacer().frame(height: 3)
+            Text("Changes apply after Bento relaunches.")
+                .font(Typo.caption)
+                .foregroundStyle(Palette.secondary.opacity(0.8))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+private struct NotificationDeniedHint: View {
+    @ObservedObject var notifications: NotificationService
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 5) {
+                Image(systemName: "bell.slash")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(Palette.accent)
+                Text("Notifications are off")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Palette.ink)
+                Spacer(minLength: 4)
+                ActionText(title: "open", color: Palette.accent) {
+                    notifications.openSystemSettings()
+                }
+                .fixedSize()
+                .accessibilityLabel(L10n.t("open notification settings"))
+            }
+
+            Text("USB and timer messages will appear in the panel.")
+                .font(Typo.caption)
+                .foregroundStyle(Palette.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, 7)
+        .padding(.vertical, 3)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(Palette.card)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .stroke(Palette.hairline, lineWidth: 0.5)
+        )
+    }
+}
+
+private struct UpdatesSettingsSection: View {
+    @ObservedObject var updater: UpdaterSettingsModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SectionHeader("UPDATES")
+            Spacer().frame(height: 4)
+
+            SettingsToggleRow(
+                title: "Check for updates automatically",
+                isOn: Binding(
+                    get: { updater.automaticallyChecksForUpdates },
+                    set: { updater.setAutomaticallyChecksForUpdates($0) }
+                ),
+                accessibilityLabel: "Check for updates automatically"
+            )
+
+            Spacer().frame(height: 4)
+
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Button {
+                    updater.checkForUpdates()
+                } label: {
+                    Text(L10n.t("check now"))
+                        .font(Typo.action)
+                        .foregroundStyle(
+                            updater.canCheckForUpdates ? Palette.accent : Palette.secondary
+                        )
+                }
+                .buttonStyle(.plain)
+                .disabled(!updater.canCheckForUpdates)
+                .accessibilityLabel(L10n.t("Check for updates now"))
+
+                Spacer(minLength: 4)
+
+                Text(lastCheckedText)
+                    .font(Typo.caption)
+                    .foregroundStyle(Palette.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+        }
+    }
+
+    private var lastCheckedText: String {
+        guard let date = updater.lastUpdateCheckDate else {
+            return L10n.t("never checked")
+        }
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .short
+        formatter.locale = L10n.locale
+        return L10n.format("last checked %@", formatter.string(from: date))
+    }
+}
+
+// MARK: - About & Reset
+
+private struct AboutResetSettingsPage: View {
+    let onOpenSetup: () -> Void
+    let onResetBento: () -> Void
+
+    private var versionText: String {
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? L10n.t("development")
+        let build = info?["CFBundleVersion"] as? String ?? "—"
+        return "Bento \(version) (\(build))"
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 0) {
+                SectionHeader("SETUP")
+                Spacer().frame(height: 6)
+
+                Text("Choose modules, review shortcuts and allow notifications.")
+                    .font(Typo.caption)
+                    .foregroundStyle(Palette.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                Spacer().frame(height: 6)
+                ActionText(title: "open setup", color: Palette.accent) {
+                    onOpenSetup()
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 0) {
+                SectionHeader("ABOUT")
+                Spacer().frame(height: 6)
+
+                Text(versionText)
+                    .font(Typo.monoSmall)
+                    .foregroundStyle(Palette.ink)
+            }
+
+            VStack(alignment: .leading, spacing: 0) {
+                SectionHeader("RESET")
+                Spacer().frame(height: 6)
+
+                Text("Clears settings, colors and shortcuts, turns off launch at login and stops timers.")
+                    .font(Typo.caption)
+                    .foregroundStyle(Palette.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                Spacer().frame(height: 6)
+                ActionText(title: "Reset Bento…", color: Palette.accent) {
+                    onResetBento()
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Shared rows
+
+private struct SettingsToggleRow: View {
+    let title: String
+    let isOn: Binding<Bool>
+    let accessibilityLabel: String
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(L10n.t(title))
+                .font(Typo.body)
+                .foregroundStyle(Palette.ink)
+                .accessibilityHidden(true)
+
+            Spacer(minLength: 8)
+
+            Toggle("", isOn: isOn)
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.small)
+                .tint(Palette.accent)
+                .accessibilityLabel(L10n.t(accessibilityLabel))
+        }
     }
 }

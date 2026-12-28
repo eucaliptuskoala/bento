@@ -78,11 +78,120 @@ func renderPanelPreviews(to directory: String) {
 
     renderPill(scheme: .light, to: directoryURL.appendingPathComponent("pill-light.png"))
     renderPill(scheme: .dark, to: directoryURL.appendingPathComponent("pill-dark.png"))
+    renderThemePresetPreviews(to: directoryURL)
     renderSettingsPreviews(to: directoryURL)
     renderColorPreviews(to: directoryURL)
     renderSetupPreviews(to: directoryURL)
     renderMenuIcons(to: directoryURL.appendingPathComponent("menu-icon.png"))
 }
+
+// MARK: - Theme presets
+
+@MainActor
+private func renderThemePresetPreviews(to directoryURL: URL) {
+    for preset in ThemePreset.allCases {
+        render(
+            AppModel.preview(.idle),
+            scheme: .light,
+            style: .bento,
+            preset: preset,
+            to: directoryURL.appendingPathComponent("panel-\(preset.rawValue)-light.png")
+        )
+        render(
+            AppModel.preview(.running),
+            scheme: .dark,
+            style: .bento,
+            preset: preset,
+            to: directoryURL.appendingPathComponent("panel-\(preset.rawValue)-dark.png")
+        )
+    }
+
+    renderContactSheet(scheme: .light, to: directoryURL.appendingPathComponent("presets-light.png"))
+    renderContactSheet(scheme: .dark, to: directoryURL.appendingPathComponent("presets-dark.png"))
+}
+
+@MainActor
+private func renderContactSheet(scheme: ColorScheme, to url: URL) {
+    Theme.style = .bento
+    Theme.preset = .paper
+    let appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
+    let view = PresetContactSheet()
+        .environment(\.colorScheme, scheme)
+    renderView(
+        view,
+        size: NSSize(width: PresetContactSheet.width, height: PresetContactSheet.height),
+        appearance: appearance,
+        to: url
+    )
+}
+
+private struct PresetContactSheet: View {
+    static let width: CGFloat = 560
+    static let height: CGFloat = 300
+
+    private let columns = Array(
+        repeating: GridItem(.flexible(), spacing: 10),
+        count: 2
+    )
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(L10n.t("PRESETS"))
+                    .font(.system(size: 11, weight: .semibold))
+                    .tracking(1)
+                    .foregroundStyle(Palette.secondary)
+                Spacer(minLength: 0)
+                Text(L10n.t("light + dark"))
+                    .font(Typo.caption)
+                    .foregroundStyle(Palette.secondary)
+            }
+
+            PresetContactCard(preset: .paper, previewWidth: 220)
+
+            LazyVGrid(columns: columns, spacing: 8) {
+                ForEach(ThemePreset.allCases.filter { $0 != .paper }) { preset in
+                    PresetContactCard(preset: preset, previewWidth: 106)
+                }
+            }
+        }
+        .padding(18)
+        .frame(width: Self.width, height: Self.height, alignment: .topLeading)
+        .background(Palette.paper)
+    }
+}
+
+private struct PresetContactCard: View {
+    let preset: ThemePreset
+    let previewWidth: CGFloat
+
+    var body: some View {
+        HStack(spacing: 10) {
+            ThemePresetPreview(preset: preset, height: 34)
+                .frame(width: previewWidth)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(preset.title)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Palette.ink)
+                Text("\(preset.light.paper.hexString) · \(preset.dark.paper.hexString)")
+                    .font(.system(size: 9))
+                    .foregroundStyle(Palette.secondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(8)
+        .background(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(Palette.card)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .stroke(Palette.hairline, lineWidth: 0.5)
+        )
+    }
+}
+
+// MARK: - Setup and About
 
 @MainActor
 private func renderSetupPreviews(to directoryURL: URL) {
@@ -94,9 +203,11 @@ private func renderSetupPreviews(to directoryURL: URL) {
     func renderSetup(
         scheme: ColorScheme,
         style: ThemeStyle,
+        preset: ThemePreset = .paper,
         name: String
     ) {
         Theme.style = style
+        Theme.preset = preset
         let appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
         let view = SetupView(
             settings: settings,
@@ -130,18 +241,35 @@ private func renderSetupPreviews(to directoryURL: URL) {
     renderSetup(scheme: .light, style: .bento, name: "setup-light.png")
     renderSetup(scheme: .dark, style: .bento, name: "setup-dark.png")
     renderSetup(scheme: .light, style: .native, name: "setup-native.png")
+    renderSetup(scheme: .light, style: .bento, preset: .ember, name: "setup-ember-light.png")
+    renderSetup(scheme: .dark, style: .bento, preset: .ember, name: "setup-ember-dark.png")
+
+    func renderAbout(
+        scheme: ColorScheme,
+        preset: ThemePreset,
+        name: String
+    ) {
+        Theme.style = .bento
+        Theme.preset = preset
+        let appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
+        let about = AboutView(settings: settings, onOpenSetup: {})
+            .environment(\.colorScheme, scheme)
+        renderView(
+            about,
+            size: NSSize(width: AboutView.width, height: AboutView.height),
+            appearance: appearance,
+            to: directoryURL.appendingPathComponent(name)
+        )
+    }
 
     Theme.style = .bento
-    let aboutAppearance = NSAppearance(named: .aqua)
-    let about = AboutView(onOpenSetup: {})
-        .environment(\.colorScheme, .light)
-    renderView(
-        about,
-        size: NSSize(width: AboutView.width, height: AboutView.height),
-        appearance: aboutAppearance,
-        to: directoryURL.appendingPathComponent("about-light.png")
-    )
+    renderAbout(scheme: .light, preset: .paper, name: "about-light.png")
+    renderAbout(scheme: .dark, preset: .paper, name: "about-dark.png")
+    renderAbout(scheme: .light, preset: .ember, name: "about-ember-light.png")
+    renderAbout(scheme: .dark, preset: .ember, name: "about-ember-dark.png")
 }
+
+// MARK: - COLOR
 
 @MainActor
 private func renderColorPreviews(to directoryURL: URL) {
@@ -153,9 +281,11 @@ private func renderColorPreviews(to directoryURL: URL) {
         tab: ColorPaneTab,
         scheme: ColorScheme,
         style: ThemeStyle,
+        preset: ThemePreset = .paper,
         filename: String
     ) {
         Theme.style = style
+        Theme.preset = preset
         let appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
         let state = ColorPaneState()
         state.tab = tab
@@ -209,6 +339,23 @@ private func renderColorPreviews(to directoryURL: URL) {
     let empty = ColorModel(defaults: previewColorDefaults())
     renderColor(empty, tab: .pick, scheme: .light, style: .bento, filename: "color-empty.png")
     renderColor(empty, tab: .palette, scheme: .light, style: .bento, filename: "color-palette-empty.png")
+
+    renderColor(
+        model,
+        tab: .pick,
+        scheme: .light,
+        style: .bento,
+        preset: .ember,
+        filename: "color-ember-light.png"
+    )
+    renderColor(
+        model,
+        tab: .pick,
+        scheme: .dark,
+        style: .bento,
+        preset: .ember,
+        filename: "color-ember-dark.png"
+    )
 }
 
 @MainActor
@@ -234,24 +381,28 @@ private func previewColorDefaults() -> UserDefaults {
     return defaults
 }
 
+// MARK: - Settings
+
 @MainActor
 private func renderSettingsPreviews(to directoryURL: URL) {
     let defaults = UserDefaults(suiteName: "Bento.PreviewDefaults") ?? .standard
     defaults.removePersistentDomain(forName: "Bento.PreviewDefaults")
 
     func makeSettings(
-        tab: SettingsTab,
+        page: SettingsPage,
         appearance: AppearanceMode = .bento,
+        preset: ThemePreset = .paper,
         glassDarkening: Double? = nil
     ) -> SettingsStore {
         let settings = SettingsStore(defaults: defaults)
         settings.appearance = appearance
         settings.theme = .system
+        settings.themePreset = preset
         settings.showPanelOnLaunch = false
         settings.glassDarkening = glassDarkening ?? SettingsStore.defaultGlassDarkening
         settings.focusPresets = SettingsStore.defaultPresets
         settings.completionSound = SettingsStore.defaultSoundName
-        settings.activeSettingsTab = tab
+        settings.activeSettingsPage = page
         return settings
     }
 
@@ -259,19 +410,25 @@ private func renderSettingsPreviews(to directoryURL: URL) {
         _ settings: SettingsStore,
         scheme: ColorScheme,
         style: ThemeStyle,
+        preset: ThemePreset = .paper,
+        loginItem: LoginItemModel? = nil,
+        updater: UpdaterSettingsModel? = nil,
+        notifications: NotificationService? = nil,
         name: String
     ) {
         Theme.style = style
+        Theme.preset = preset
 
-        let loginItem = LoginItemModel(controller: PreviewLoginItemController())
-        let updater = UpdaterSettingsModel(updater: PreviewUpdaterController())
+        let login = loginItem ?? LoginItemModel(controller: PreviewLoginItemController())
+        let update = updater ?? UpdaterSettingsModel(updater: PreviewUpdaterController())
+        let notice = notifications ?? NotificationService.shared
         let appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
 
         let pane = SettingsPaneView(
             settings: settings,
-            loginItem: loginItem,
-            updater: updater,
-            notifications: NotificationService.shared,
+            loginItem: login,
+            updater: update,
+            notifications: notice,
             onBack: {}
         )
         .environment(\.colorScheme, scheme)
@@ -299,84 +456,78 @@ private func renderSettingsPreviews(to directoryURL: URL) {
         )
     }
 
+    for page in SettingsPage.allCases {
+        for scheme in [ColorScheme.light, .dark] {
+            renderSettings(
+                makeSettings(page: page),
+                scheme: scheme,
+                style: .bento,
+                name: settingsFilename(page: page, scheme: scheme)
+            )
+        }
+    }
+
     renderSettings(
-        makeSettings(tab: .system),
-        scheme: .light,
-        style: .bento,
-        name: "settings-system-light.png"
-    )
-    renderSettings(
-        makeSettings(tab: .system),
-        scheme: .dark,
-        style: .bento,
-        name: "settings-system-dark.png"
-    )
-    renderSettings(
-        makeSettings(tab: .appearance),
-        scheme: .light,
-        style: .bento,
-        name: "settings-appearance.png"
-    )
-    renderSettings(
-        makeSettings(tab: .focusTimer),
-        scheme: .light,
-        style: .bento,
-        name: "settings-focus.png"
-    )
-    renderSettings(
-        makeSettings(tab: .appearance, appearance: .native, glassDarkening: 0.35),
+        makeSettings(page: .appearance, appearance: .native, glassDarkening: 0.35),
         scheme: .light,
         style: .native,
         name: "settings-native.png"
     )
 
-    renderFullSystemSettings(
-        makeSettings(tab: .system),
+    let modulesDisabled = makeSettings(page: .modules)
+    modulesDisabled.setFeature(.color, enabled: false)
+    renderSettings(
+        modulesDisabled,
         scheme: .light,
-        to: directoryURL.appendingPathComponent("settings-system-full.png")
+        style: .bento,
+        name: "settings-modules-disabled.png"
     )
-    let colorDisabled = makeSettings(tab: .system)
-    colorDisabled.setFeature(.color, enabled: false)
-    renderFullSystemSettings(
-        colorDisabled,
+
+    let shortcutsConditional = makeSettings(page: .shortcuts)
+    shortcutsConditional.setFeature(.color, enabled: false)
+    shortcutsConditional.setHotKeyRegistrationFailures([.focus])
+    renderSettings(
+        shortcutsConditional,
         scheme: .light,
-        to: directoryURL.appendingPathComponent("settings-system-disabled.png")
+        style: .bento,
+        name: "settings-shortcuts-conditional.png"
+    )
+
+    let hints = makeSettings(page: .system)
+    renderSettings(
+        hints,
+        scheme: .light,
+        style: .bento,
+        loginItem: LoginItemModel(
+            controller: PreviewLoginItemController(status: .requiresApproval)
+        ),
+        notifications: NotificationService(authorizationStatus: .denied),
+        name: "settings-system-hints.png"
     )
 }
 
-@MainActor
-private func renderFullSystemSettings(
-    _ settings: SettingsStore,
-    scheme: ColorScheme,
-    to url: URL
-) {
-    Theme.style = .bento
-    let appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
-    let loginItem = LoginItemModel(controller: PreviewLoginItemController())
-    let updater = UpdaterSettingsModel(updater: PreviewUpdaterController())
-    let view = SettingsView(
-        settings: settings,
-        loginItem: loginItem,
-        updater: updater,
-        notifications: NotificationService.shared
-    )
-    .padding(14)
-    .frame(width: PanelMetrics.width, alignment: .topLeading)
-    .background(Palette.paper)
-    .environment(\.colorScheme, scheme)
-    .environment(\.glassDarkening, settings.glassDarkening)
-
-    let hosting = NSHostingView(rootView: view)
-    hosting.frame = NSRect(x: 0, y: 0, width: PanelMetrics.width, height: 900)
-    hosting.layoutSubtreeIfNeeded()
-    let height = max(ceil(hosting.fittingSize.height), 368)
-    renderView(
-        view,
-        size: NSSize(width: PanelMetrics.width, height: height),
-        appearance: appearance,
-        to: url
-    )
+private func settingsFilename(page: SettingsPage, scheme: ColorScheme) -> String {
+    if scheme == .light {
+        switch page {
+        case .appearance: return "settings-appearance.png"
+        case .focusBreaks: return "settings-focus.png"
+        default: break
+        }
+    }
+    let base: String
+    switch page {
+    case .overview: base = "settings-overview"
+    case .appearance: base = "settings-appearance"
+    case .focusBreaks: base = "settings-focus"
+    case .modules: base = "settings-modules"
+    case .shortcuts: base = "settings-shortcuts"
+    case .system: base = "settings-system"
+    case .aboutReset: base = "settings-about"
+    }
+    return "\(base)-\(scheme == .dark ? "dark" : "light").png"
 }
+
+// MARK: - Menu icons
 
 @MainActor
 private func renderMenuIcons(to url: URL) {
@@ -424,6 +575,8 @@ private func renderMenuIcons(to url: URL) {
     }
 }
 
+// MARK: - App icon
+
 @MainActor
 func renderAppIcon(to directory: String) {
     let size: CGFloat = 1024
@@ -451,7 +604,7 @@ func renderAppIcon(to directory: String) {
 
     let paper = NSColor(srgbRed: 0.969, green: 0.961, blue: 0.937, alpha: 1)
     let ink = NSColor(srgbRed: 0.114, green: 0.106, blue: 0.094, alpha: 1)
-    let persimmon = NSColor(srgbRed: 0.761, green: 0.290, blue: 0.145, alpha: 1)
+    let accent = NSColor(srgbRed: 0.761, green: 0.290, blue: 0.145, alpha: 1)
 
     let tileRect = NSRect(x: 76, y: 76, width: size - 152, height: size - 152)
     let tile = NSBezierPath(roundedRect: tileRect, xRadius: 224, yRadius: 224)
@@ -479,7 +632,7 @@ func renderAppIcon(to directory: String) {
     shelf.lineWidth = 20
     shelf.stroke()
 
-    persimmon.setFill()
+    accent.setFill()
     NSBezierPath(
         ovalIn: NSRect(x: 398, y: 478, width: 68, height: 68)
     ).fill()
@@ -499,6 +652,8 @@ func renderAppIcon(to directory: String) {
         print("Failed to write \(url.path): \(error)")
     }
 }
+
+// MARK: - Pill and panel helpers
 
 @MainActor
 private func renderPill(scheme: ColorScheme, to url: URL) {
@@ -526,10 +681,12 @@ private func render(
     _ model: AppModel,
     scheme: ColorScheme,
     style: ThemeStyle = .bento,
+    preset: ThemePreset = .paper,
     glassDarkening: Double? = nil,
     to url: URL
 ) {
     Theme.style = style
+    Theme.preset = preset
     let appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
     NSApp.appearance = appearance
     let darkening = glassDarkening ?? SettingsStore.defaultGlassDarkening

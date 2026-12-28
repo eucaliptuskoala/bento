@@ -4,6 +4,7 @@ import BentoCore
 extension SettingsStore {
     func applyAppearance() {
         Theme.style = appearance == .native ? .native : .bento
+        Theme.preset = themePreset
 
         guard appearance == .bento else {
             // The native surface follows the system appearance, like the menu bar.

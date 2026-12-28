@@ -4,8 +4,9 @@ import SwiftUI
 
 struct AboutView: View {
     static let width: CGFloat = 360
-    static let height: CGFloat = 340
+    static let height: CGFloat = 472
 
+    @ObservedObject var settings: SettingsStore
     let onOpenSetup: () -> Void
 
     private var versionText: String {
@@ -58,10 +59,31 @@ struct AboutView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
+            Spacer().frame(height: 12)
+            Hairline()
+            Spacer().frame(height: 10)
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text("THEME CREDITS")
+                    .font(Typo.section)
+                    .tracking(Typo.sectionTracking)
+                    .foregroundStyle(Palette.secondary)
+
+                Text("Paper & Ember — original Bento palettes")
+                    .font(Typo.caption)
+                    .foregroundStyle(Palette.secondary)
+
+                ForEach(ThemePreset.allCases.filter { !$0.isOriginal }) { preset in
+                    if let credit = preset.credit {
+                        ThemeCreditRow(preset: preset, credit: credit)
+                    }
+                }
+            }
+
             Spacer(minLength: 12)
 
             HStack(spacing: 14) {
-                ActionText(title: "Open Setup…", color: Palette.persimmon) {
+                ActionText(title: "Open Setup…", color: Palette.accent) {
                     onOpenSetup()
                 }
                 Spacer(minLength: 0)
@@ -82,12 +104,42 @@ struct AboutView: View {
     }
 }
 
+private struct ThemeCreditRow: View {
+    let preset: ThemePreset
+    let credit: ThemeCredit
+
+    var body: some View {
+        Link(destination: credit.url) {
+            HStack(spacing: 6) {
+                Text("\(preset.title) — \(credit.author)")
+                    .font(Typo.caption)
+                    .foregroundStyle(Palette.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                Spacer(minLength: 4)
+                Text(L10n.t(credit.license))
+                    .font(Typo.caption)
+                    .foregroundStyle(Palette.secondary)
+                Image(systemName: "arrow.up.right")
+                    .font(.system(size: 8, weight: .semibold))
+                    .foregroundStyle(Palette.secondary)
+                    .accessibilityHidden(true)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(credit.url.absoluteString)
+    }
+}
+
 @MainActor
 final class AboutWindowController: NSObject, NSWindowDelegate {
+    private let settings: SettingsStore
     private let onOpenSetup: () -> Void
     private var window: NSWindow?
 
-    init(onOpenSetup: @escaping () -> Void) {
+    init(settings: SettingsStore, onOpenSetup: @escaping () -> Void) {
+        self.settings = settings
         self.onOpenSetup = onOpenSetup
         super.init()
     }
@@ -103,7 +155,7 @@ final class AboutWindowController: NSObject, NSWindowDelegate {
             return
         }
 
-        let view = AboutView { [weak self] in
+        let view = AboutView(settings: settings) { [weak self] in
             self?.close()
             self?.onOpenSetup()
         }

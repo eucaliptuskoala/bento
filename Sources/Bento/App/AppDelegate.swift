@@ -58,7 +58,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         statusController = StatusItemController(model: model)
         setupController = SetupWindowController(settings: model.settings)
-        aboutController = AboutWindowController { [weak self] in
+        aboutController = AboutWindowController(settings: model.settings) { [weak self] in
             self?.showSetup()
         }
 

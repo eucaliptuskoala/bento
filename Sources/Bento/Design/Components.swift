@@ -53,7 +53,7 @@ struct ActionText: View {
         Button(action: action) {
             Text(L10n.t(title))
                 .font(Typo.action)
-                .foregroundStyle(hover.isHovering ? Palette.persimmon : color)
+                .foregroundStyle(hover.isHovering ? Palette.accent : color)
         }
         .buttonStyle(.plain)
         .onHover { hover.isHovering = $0 }
@@ -72,7 +72,7 @@ struct ActionIcon: View {
         Button(action: action) {
             Image(systemName: systemName)
                 .font(.system(size: 11.5, weight: .medium))
-                .foregroundStyle(hover.isHovering ? Palette.persimmon : color)
+                .foregroundStyle(hover.isHovering ? Palette.accent : color)
                 .frame(width: 20, height: 18)
                 .contentShape(Rectangle())
         }
@@ -96,12 +96,12 @@ struct Chip: View {
             Text(L10n.t(title))
                 .font(Typo.small)
                 .monospacedDigit()
-                .foregroundStyle(isSelected ? Palette.matcha : (hover.isHovering ? Palette.ink : Palette.secondary))
+                .foregroundStyle(isSelected ? Palette.success : (hover.isHovering ? Palette.ink : Palette.secondary))
                 .padding(.horizontal, horizontalPadding)
                 .padding(.vertical, 4)
                 .background(
                     Capsule()
-                        .fill(isSelected ? Palette.matcha.opacity(0.12) : Color.clear)
+                        .fill(isSelected ? Palette.success.opacity(0.12) : Color.clear)
                 )
         }
         .buttonStyle(.plain)
@@ -143,11 +143,11 @@ struct PaneTabButton: View {
                     .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
                     .foregroundStyle(
                         isSelected
-                            ? Palette.persimmon
+                            ? Palette.accent
                             : (hover.isHovering ? Palette.ink : Palette.secondary)
                     )
                 Rectangle()
-                    .fill(isSelected ? Palette.persimmon : Color.clear)
+                    .fill(isSelected ? Palette.accent : Color.clear)
                     .frame(height: 2)
             }
             .contentShape(Rectangle())
@@ -182,7 +182,7 @@ struct CycleDots: View {
         HStack(spacing: 4) {
             ForEach(0..<max(total, 1), id: \.self) { index in
                 Circle()
-                    .fill(index < completed ? Palette.persimmon : Palette.hairline)
+                    .fill(index < completed ? Palette.accent : Palette.hairline)
                     .frame(width: 3, height: 3)
             }
         }

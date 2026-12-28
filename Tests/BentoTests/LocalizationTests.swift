@@ -90,7 +90,9 @@ final class LocalizationTests: XCTestCase {
             "About Bento", "Privacy", "Open Setup…",
             "Version %@ (%@)", "Key %lld",
             "Clear shortcut for %@", "Record shortcut for %@",
-            "Already used by %@."
+            "Already used by %@.",
+            "Appearance", "Focus & Breaks", "Modules", "Shortcuts",
+            "System", "About & Reset", "MIT License"
         ]
         for key in keys {
             XCTAssertNotNil(en[key], "en: missing \(key)")

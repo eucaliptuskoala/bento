@@ -36,7 +36,7 @@ struct DevicesSection: View {
                         .font(Typo.small)
                         .foregroundStyle(Palette.secondary)
                 } else {
-                    ActionText(title: "eject all", color: Palette.persimmon) {
+                    ActionText(title: "eject all", color: Palette.accent) {
                         Task { await model.ejectAll() }
                     }
                     .accessibilityLabel(L10n.t("Eject all USB storage devices"))
@@ -112,7 +112,7 @@ private struct EjectButton: View {
         Button(action: action) {
             Image(systemName: "eject")
                 .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(hover.isHovering ? Palette.persimmon : Palette.secondary)
+                .foregroundStyle(hover.isHovering ? Palette.accent : Palette.secondary)
                 .frame(width: 20, height: 20)
                 .contentShape(Rectangle())
         }

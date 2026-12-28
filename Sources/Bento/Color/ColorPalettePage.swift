@@ -50,7 +50,7 @@ struct ColorPalettePage: View {
             } label: {
                 Label("export…", systemImage: "square.and.arrow.up")
                     .font(Typo.action)
-                    .foregroundStyle(Palette.persimmon)
+                    .foregroundStyle(Palette.accent)
             }
             .menuStyle(.borderlessButton)
             .fixedSize()
@@ -87,7 +87,7 @@ struct ColorPalettePage: View {
                 ActionText(title: "unpin", color: Palette.secondary) { model.unpin(color) }
                     .accessibilityLabel(L10n.format("Unpin %@", entry.displayName))
             } else if model.pinned.count < ColorModel.maxPinned {
-                ActionText(title: "pin", color: Palette.persimmon) { model.pin(color) }
+                ActionText(title: "pin", color: Palette.accent) { model.pin(color) }
                     .accessibilityLabel(L10n.format("Pin %@", color.hex))
             } else {
                 Text("Pin limit reached")
@@ -112,7 +112,7 @@ struct ColorPalettePage: View {
                 .onSubmit { saveName(for: id) }
                 .onExitCommand { rename.entryID = nil }
                 .onAppear { nameFocused = true }
-            ActionText(title: "save", color: Palette.persimmon) { saveName(for: id) }
+            ActionText(title: "save", color: Palette.accent) { saveName(for: id) }
                 .accessibilityLabel("Save color name")
             ActionText(title: "cancel", color: Palette.secondary) { rename.entryID = nil }
                 .accessibilityLabel("Cancel rename")

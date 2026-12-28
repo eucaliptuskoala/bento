@@ -90,7 +90,7 @@ struct ColorPaneView: View {
             if feedback.isOn {
                 Text("copied")
                     .font(Typo.caption)
-                    .foregroundStyle(Palette.matcha)
+                    .foregroundStyle(Palette.success)
             }
             Spacer(minLength: 0)
             ActionText(title: "back", color: Palette.secondary) {
@@ -239,7 +239,7 @@ struct ColorTile: View {
             .overlay {
                 RoundedRectangle(cornerRadius: 6, style: .continuous)
                     .strokeBorder(
-                        isSelected ? Palette.persimmon : Palette.hairline,
+                        isSelected ? Palette.accent : Palette.hairline,
                         lineWidth: isSelected ? 2 : 0.5
                     )
                 if isSelected {
@@ -312,7 +312,7 @@ private struct PickButton: View {
                         .lineLimit(1)
                 }
             }
-            .foregroundStyle(hover.isHovering ? Palette.persimmon : Palette.ink)
+            .foregroundStyle(hover.isHovering ? Palette.accent : Palette.ink)
             .padding(.horizontal, 10)
             .frame(height: 30)
             .background(
@@ -367,7 +367,7 @@ private struct HexField: View {
         .overlay(
             RoundedRectangle(cornerRadius: 7, style: .continuous)
                 .stroke(
-                    invalid.isOn ? Palette.persimmon : Palette.hairline,
+                    invalid.isOn ? Palette.accent : Palette.hairline,
                     lineWidth: invalid.isOn ? 1 : 0.5
                 )
         )

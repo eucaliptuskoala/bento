@@ -16,6 +16,7 @@ final class PaneState: ObservableObject {
 private struct VisualIdentity: Hashable {
     let style: AppearanceMode
     let theme: ThemeMode
+    let preset: ThemePreset
 }
 
 struct PaneHostView: View {
@@ -76,7 +77,8 @@ struct PaneHostView: View {
         .environment(\.glassDarkening, settings.glassDarkening)
         .id(VisualIdentity(
             style: settings.appearance,
-            theme: settings.appearance == .bento ? settings.theme : .system
+            theme: settings.appearance == .bento ? settings.theme : .system,
+            preset: settings.themePreset
         ))
     }
 }

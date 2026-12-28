@@ -12,12 +12,17 @@ final class PreviewDiskEjector: DiskEjecting {
 @MainActor
 final class PreviewLoginItemController: LoginItemControlling {
     var status: LoginItemStatus
+    var registerError: Error?
 
-    init(status: LoginItemStatus = .enabled) {
+    init(status: LoginItemStatus = .enabled, registerError: Error? = nil) {
         self.status = status
+        self.registerError = registerError
     }
 
     func register() throws {
+        if let registerError {
+            throw registerError
+        }
         status = .enabled
     }
 

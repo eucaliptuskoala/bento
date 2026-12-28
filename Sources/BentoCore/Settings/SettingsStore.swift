@@ -25,18 +25,27 @@ public enum ThemeMode: String, CaseIterable, Identifiable {
     public var title: String { rawValue }
 }
 
-public enum SettingsTab: String, CaseIterable, Identifiable {
-    case system
+public enum SettingsPage: String, CaseIterable, Identifiable {
+    case overview
     case appearance
-    case focusTimer
+    case focusBreaks
+    case modules
+    case shortcuts
+    case system
+    case aboutReset
 
     public var id: String { rawValue }
 
-    public var title: String {
+    /// Drill-in page title. The overview uses the settings header instead.
+    public var title: String? {
         switch self {
-        case .system: return "system"
-        case .appearance: return "appearance"
-        case .focusTimer: return "focus timer"
+        case .overview: return nil
+        case .appearance: return "Appearance"
+        case .focusBreaks: return "Focus & Breaks"
+        case .modules: return "Modules"
+        case .shortcuts: return "Shortcuts"
+        case .system: return "System"
+        case .aboutReset: return "About & Reset"
         }
     }
 }
@@ -76,6 +85,15 @@ public final class SettingsStore: ObservableObject {
         didSet {
             guard !isResetting else { return }
             defaults.set(theme.rawValue, forKey: Keys.theme)
+            onVisualChange?()
+        }
+    }
+
+    /// Curated palette applied to the Bento surface style.
+    @Published public var themePreset: ThemePreset {
+        didSet {
+            guard !isResetting else { return }
+            defaults.set(themePreset.rawValue, forKey: Keys.themePreset)
             onVisualChange?()
         }
     }
@@ -207,13 +225,14 @@ public final class SettingsStore: ObservableObject {
     /// Selected preset slot in the settings pane. Transient, never persisted.
     @Published public var activePresetSlot = 0
 
-    /// Selected settings tab. Transient so it survives the appearance-driven
+    /// Selected settings page. Transient so it survives the appearance-driven
     /// view rebuild without leaking into the next launch.
-    @Published public var activeSettingsTab: SettingsTab = .system
+    @Published public var activeSettingsPage: SettingsPage = .overview
 
     private enum Keys {
         static let appearance = "Bento.appearance"
         static let theme = "Bento.theme"
+        static let themePreset = "Bento.themePreset"
         static let focusPresets = "Bento.focusPresets"
         static let completionSound = "Bento.completionSound"
         static let showPanelOnLaunch = "Bento.showPanelOnLaunch"
@@ -229,10 +248,10 @@ public final class SettingsStore: ObservableObject {
         static let hasCompletedSetup = "Bento.hasCompletedSetup"
 
         static let all = [
-            appearance, theme, focusPresets, completionSound, showPanelOnLaunch,
-            glassDarkening, legacyGlassOpacity, breakMinutes, longBreakMinutes,
-            longBreakEvery, autoStartFocus, enabledFeatures, hotKeys,
-            hotKeysConfigured, hasCompletedSetup
+            appearance, theme, themePreset, focusPresets, completionSound,
+            showPanelOnLaunch, glassDarkening, legacyGlassOpacity, breakMinutes,
+            longBreakMinutes, longBreakEvery, autoStartFocus, enabledFeatures,
+            hotKeys, hotKeysConfigured, hasCompletedSetup
         ]
 
         /// Preferences written by releases before first-run setup existed.
@@ -309,6 +328,13 @@ public final class SettingsStore: ObservableObject {
         self.theme = theme
         if storedTheme != theme.rawValue {
             defaults.set(theme.rawValue, forKey: Keys.theme)
+        }
+
+        let storedPreset = defaults.string(forKey: Keys.themePreset)
+        let themePreset = storedPreset.flatMap(ThemePreset.init(rawValue:)) ?? .paper
+        self.themePreset = themePreset
+        if storedPreset != themePreset.rawValue {
+            defaults.set(themePreset.rawValue, forKey: Keys.themePreset)
         }
 
         let storedPresets = defaults.array(forKey: Keys.focusPresets) as? [Int]
@@ -532,6 +558,7 @@ public final class SettingsStore: ObservableObject {
         isResetting = true
         appearance = .bento
         theme = .system
+        themePreset = .paper
         focusPresets = Self.defaultPresets
         completionSound = Self.defaultSoundName
         showPanelOnLaunch = false
@@ -545,7 +572,7 @@ public final class SettingsStore: ObservableObject {
         hotKeyRegistrationFailures = []
         hasCompletedSetup = false
         activePresetSlot = 0
-        activeSettingsTab = .system
+        activeSettingsPage = .overview
         isResetting = false
         isRecordingHotKey = false
 

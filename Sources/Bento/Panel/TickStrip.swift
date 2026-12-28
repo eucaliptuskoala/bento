@@ -69,7 +69,7 @@ struct TickStrip: View {
                 var line = Path()
                 line.move(to: CGPoint(x: playheadX, y: 0))
                 line.addLine(to: CGPoint(x: playheadX, y: size.height))
-                context.stroke(line, with: .color(Palette.persimmon), lineWidth: 2)
+                context.stroke(line, with: .color(Palette.accent), lineWidth: 2)
             }
             .contentShape(Rectangle())
             .gesture(

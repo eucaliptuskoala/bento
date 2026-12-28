@@ -51,6 +51,7 @@ final class ResetTests: XCTestCase {
         settings.completeSetup()
         settings.appearance = .native
         settings.theme = .dark
+        settings.themePreset = .ember
         settings.showPanelOnLaunch = true
         settings.focusPresets = [4, 8, 12]
         settings.completionSound = "Ping"
@@ -65,7 +66,7 @@ final class ResetTests: XCTestCase {
             for: .openBento
         )
         settings.setHotKey(nil, for: .focus)
-        settings.activeSettingsTab = .focusTimer
+        settings.activeSettingsPage = .focusBreaks
         settings.activePresetSlot = 2
         LanguagePreference.apply(.russian, in: defaults)
 
@@ -114,6 +115,7 @@ final class ResetTests: XCTestCase {
 
         XCTAssertEqual(settings.appearance, .bento)
         XCTAssertEqual(settings.theme, .system)
+        XCTAssertEqual(settings.themePreset, .paper)
         XCTAssertFalse(settings.showPanelOnLaunch)
         XCTAssertEqual(settings.focusPresets, SettingsStore.defaultPresets)
         XCTAssertEqual(settings.completionSound, SettingsStore.defaultSoundName)
@@ -123,7 +125,7 @@ final class ResetTests: XCTestCase {
         XCTAssertEqual(settings.longBreakEvery, 4)
         XCTAssertFalse(settings.autoStartFocus)
         XCTAssertEqual(settings.enabledFeatures, Set(AppFeature.allCases))
-        XCTAssertEqual(settings.activeSettingsTab, .system)
+        XCTAssertEqual(settings.activeSettingsPage, .overview)
         XCTAssertEqual(settings.activePresetSlot, 0)
         XCTAssertFalse(settings.hasCompletedSetup)
         XCTAssertEqual(settings.hotKey(for: .focus), SettingsStore.defaultHotKeys[.focus])
@@ -136,6 +138,7 @@ final class ResetTests: XCTestCase {
         XCTAssertNil(persisted?[LanguagePreference.appleLanguagesKey])
         XCTAssertNil(persisted?[LanguagePreference.defaultsKey])
         XCTAssertEqual(defaults.object(forKey: "Bento.hasCompletedSetup") as? Bool, false)
+        XCTAssertNil(defaults.object(forKey: "Bento.themePreset"))
         XCTAssertNil(defaults.object(forKey: "Bento.enabledFeatures"))
         XCTAssertNil(defaults.object(forKey: "Bento.hotKeys"))
         XCTAssertNil(defaults.object(forKey: "Bento.hotKeysConfigured"))
@@ -167,6 +170,7 @@ final class ResetTests: XCTestCase {
         XCTAssertFalse(reloaded.hasCompletedSetup)
         XCTAssertEqual(reloaded.enabledFeatures, Set(AppFeature.allCases))
         XCTAssertEqual(reloaded.appearance, .bento)
+        XCTAssertEqual(reloaded.themePreset, .paper)
         XCTAssertEqual(reloaded.hotKey(for: .focus), SettingsStore.defaultHotKeys[.focus])
         XCTAssertNil(reloaded.hotKey(for: .openBento))
     }

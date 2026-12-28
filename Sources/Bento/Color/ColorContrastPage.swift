@@ -146,7 +146,7 @@ struct ColorContrastPage: View {
         return HStack(spacing: 5) {
             Image(systemName: passes ? "checkmark" : "xmark")
                 .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(passes ? Palette.matcha : Palette.persimmon)
+                .foregroundStyle(passes ? Palette.success : Palette.accent)
             Text(L10n.t(passes ? "Pass" : "Fail"))
                 .font(Typo.small)
                 .foregroundStyle(Palette.ink)

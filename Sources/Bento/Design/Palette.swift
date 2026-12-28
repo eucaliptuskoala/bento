@@ -1,27 +1,29 @@
 import AppKit
+import BentoCore
 import SwiftUI
 
 enum Palette {
-    /// Native follows the popover's Liquid Glass surface; bento paints paper.
+    /// Native follows the popover's Liquid Glass surface; bento paints the
+    /// paper token of the selected preset.
     static var paper: Color {
         switch Theme.style {
         case .native:
             return .clear
         case .bento:
-            return dynamic(light: 0xF7F5EF, dark: 0x171614)
+            return bento(\.paper)
         }
     }
 
     static var ink: Color {
-        themed(native: .labelColor, light: 0x1D1B18, dark: 0xF3F0E9)
+        themed(native: .labelColor, token: \.ink)
     }
 
     static var secondary: Color {
-        themed(native: .secondaryLabelColor, light: 0x7C766B, dark: 0x9A9388)
+        themed(native: .secondaryLabelColor, token: \.secondary)
     }
 
     static var hairline: Color {
-        themed(native: .separatorColor, light: 0xE4DFD4, dark: 0x2B2925)
+        themed(native: .separatorColor, token: \.hairline)
     }
 
     /// Neutral dimming layer drawn over the system glass in the macOS
@@ -45,49 +47,52 @@ enum Palette {
         case .native:
             return Color(nsColor: .controlBackgroundColor).opacity(0.35)
         case .bento:
-            return dynamic(light: 0xFFFFFF, dark: 0x1E1D1B)
+            return bento(\.card)
         }
     }
 
     static var selection: Color {
         themed(
             native: .unemphasizedSelectedContentBackgroundColor,
-            light: 0xEFEAE0,
-            dark: 0x242220
+            token: \.selection
         )
     }
 
-    static var persimmon: Color {
-        themed(native: .controlAccentColor, light: 0xC24A25, dark: 0xFF7A4D)
+    static var accent: Color {
+        themed(native: .controlAccentColor, token: \.accent)
     }
 
-    static var matcha: Color {
-        themed(native: .systemGreen, light: 0x4F6F4A, dark: 0x93B78C)
+    static var success: Color {
+        themed(native: .systemGreen, token: \.success)
     }
 
-    private static func themed(native: NSColor, light: UInt32, dark: UInt32) -> Color {
+    private static func themed(
+        native: NSColor,
+        token: KeyPath<ThemePalette, ThemeColor>
+    ) -> Color {
         switch Theme.style {
         case .native:
             return Color(nsColor: native)
         case .bento:
-            return dynamic(light: light, dark: dark)
+            return bento(token)
         }
     }
 
-    private static func dynamic(light: UInt32, dark: UInt32) -> Color {
+    private static func bento(_ token: KeyPath<ThemePalette, ThemeColor>) -> Color {
         Color(nsColor: NSColor(name: nil) { appearance in
             let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            return NSColor(rgb: isDark ? dark : light)
+            let scheme: ThemeScheme = isDark ? .dark : .light
+            return Theme.preset.palette(for: scheme)[keyPath: token].nsColor
         })
     }
 }
 
-private extension NSColor {
-    convenience init(rgb: UInt32) {
-        self.init(
-            srgbRed: CGFloat((rgb >> 16) & 0xFF) / 255,
-            green: CGFloat((rgb >> 8) & 0xFF) / 255,
-            blue: CGFloat(rgb & 0xFF) / 255,
+extension ThemeColor {
+    var nsColor: NSColor {
+        NSColor(
+            srgbRed: CGFloat(red) / 255,
+            green: CGFloat(green) / 255,
+            blue: CGFloat(blue) / 255,
             alpha: 1
         )
     }

@@ -72,7 +72,7 @@ struct FocusSection: View {
             .frame(height: 20)
 
             HStack(alignment: .bottom, spacing: 10) {
-                ActionText(title: primaryTitle, color: Palette.persimmon) {
+                ActionText(title: primaryTitle, color: Palette.accent) {
                     engine.toggle()
                 }
                 .padding(.bottom, 7)

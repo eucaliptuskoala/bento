@@ -74,6 +74,21 @@
 /* Settings */
 "SETTINGS" = "SETTINGS";
 "back" = "back";
+"Appearance" = "Appearance";
+"Focus & Breaks" = "Focus & Breaks";
+"Modules" = "Modules";
+"Shortcuts" = "Shortcuts";
+"About & Reset" = "About & Reset";
+"Style, theme and presets." = "Style, theme and presets.";
+"Presets, breaks and sound." = "Presets, breaks and sound.";
+"Choose what Bento shows." = "Choose what Bento shows.";
+"Global keys for focus and color." = "Global keys for focus and color.";
+"Startup, language and updates." = "Startup, language and updates.";
+"Setup, version and reset." = "Setup, version and reset.";
+"PRESETS" = "PRESETS";
+"light + dark" = "light + dark";
+"Theme preset %@" = "Theme preset %@";
+"ABOUT" = "ABOUT";
 "system" = "system";
 "appearance" = "appearance";
 "macos" = "macos";
@@ -122,8 +137,9 @@
 "Decrease %@" = "Decrease %@";
 "Increase %@" = "Increase %@";
 "Notifications are off" = "Notifications are off";
-"Bento will show USB and timer messages inside the panel instead." = "Bento will show USB and timer messages inside the panel instead.";
+"USB and timer messages will appear in the panel." = "USB and timer messages will appear in the panel.";
 "open notification settings" = "open notification settings";
+"open" = "open";
 "SOUND" = "SOUND";
 "play" = "play";
 "Plays when a focus session ends." = "Plays when a focus session ends.";
@@ -317,7 +333,7 @@
 "Welcome to Bento" = "Welcome to Bento";
 "Choose what Bento should show. You can change this later in Settings." = "Choose what Bento should show. You can change this later in Settings.";
 "CURRENT SHORTCUTS" = "CURRENT SHORTCUTS";
-"Change shortcuts later in Settings → hotkeys." = "Change shortcuts later in Settings → hotkeys.";
+"Change shortcuts later in Settings → Shortcuts." = "Change shortcuts later in Settings → Shortcuts.";
 "NOTIFICATIONS" = "NOTIFICATIONS";
 "Bento can notify you when a focus session ends or a USB device connects. Without permission it shows the same message inside the panel." = "Bento can notify you when a focus session ends or a USB device connects. Without permission it shows the same message inside the panel.";
 "Allow notifications" = "Allow notifications";
@@ -331,3 +347,6 @@
 "Bento has no telemetry. The only network request is the Sparkle update check." = "Bento has no telemetry. The only network request is the Sparkle update check.";
 "Free software under the GNU General Public License v3.0." = "Free software under the GNU General Public License v3.0.";
 "Open Setup…" = "Open Setup…";
+"THEME CREDITS" = "THEME CREDITS";
+"Paper & Ember — original Bento palettes" = "Paper & Ember — original Bento palettes";
+"MIT License" = "MIT License";

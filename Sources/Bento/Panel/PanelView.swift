@@ -10,7 +10,7 @@ struct FooterView: View {
     var body: some View {
         HStack(spacing: 7) {
             RoundedRectangle(cornerRadius: 1.5, style: .continuous)
-                .fill(Palette.persimmon)
+                .fill(Palette.accent)
                 .frame(width: 7, height: 7)
 
             Text("BENTO")
@@ -123,7 +123,7 @@ private struct PanelNoticeBanner: View {
         HStack(spacing: 9) {
             Image(systemName: notice.symbol)
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(Palette.persimmon)
+                .foregroundStyle(Palette.accent)
                 .frame(width: 20)
 
             VStack(alignment: .leading, spacing: 1) {

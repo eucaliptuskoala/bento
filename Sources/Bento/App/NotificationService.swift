@@ -6,10 +6,15 @@ import UserNotifications
 final class NotificationService: NSObject, ObservableObject, UNUserNotificationCenterDelegate {
     static let shared = NotificationService()
 
-    @Published private(set) var authorizationStatus: UNAuthorizationStatus = .notDetermined
+    @Published private(set) var authorizationStatus: UNAuthorizationStatus
 
     private var isPrepared = false
     private var activeSound: NSSound?
+
+    init(authorizationStatus: UNAuthorizationStatus = .notDetermined) {
+        self.authorizationStatus = authorizationStatus
+        super.init()
+    }
 
     private var isBundledApp: Bool {
         Bundle.main.bundleURL.pathExtension == "app"

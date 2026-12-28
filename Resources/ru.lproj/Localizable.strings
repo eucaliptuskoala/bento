@@ -72,6 +72,21 @@
 /* Settings */
 "SETTINGS" = "НАСТРОЙКИ";
 "back" = "назад";
+"Appearance" = "Оформление";
+"Focus & Breaks" = "Фокус и перерывы";
+"Modules" = "Модули";
+"Shortcuts" = "Горячие клавиши";
+"About & Reset" = "О Bento и сброс";
+"Style, theme and presets." = "Стиль, тема и пресеты.";
+"Presets, breaks and sound." = "Пресеты, перерывы и звук.";
+"Choose what Bento shows." = "Что показывать в Bento.";
+"Global keys for focus and color." = "Глобальные клавиши фокуса и цвета.";
+"Startup, language and updates." = "Запуск, язык и обновления.";
+"Setup, version and reset." = "Настройка, версия и сброс.";
+"PRESETS" = "ПРЕСЕТЫ";
+"light + dark" = "светлая + тёмная";
+"Theme preset %@" = "Пресет темы: %@";
+"ABOUT" = "О ПРОГРАММЕ";
 "system" = "система";
 "appearance" = "вид";
 "macos" = "macOS";
@@ -85,7 +100,7 @@
 "Show panel on launch" = "Показывать панель при запуске";
 "Show the Bento panel when the app launches" = "Показывать панель Bento при запуске приложения";
 "LANGUAGE" = "ЯЗЫК";
-"System" = "Системный";
+"System" = "Система";
 "English" = "English";
 "Русский" = "Русский";
 "Changes apply after Bento relaunches." = "Изменения вступят в силу после перезапуска Bento.";
@@ -120,8 +135,9 @@
 "Decrease %@" = "Уменьшить: %@";
 "Increase %@" = "Увеличить: %@";
 "Notifications are off" = "Уведомления выключены";
-"Bento will show USB and timer messages inside the panel instead." = "Bento будет показывать сообщения о USB и таймере внутри панели.";
+"USB and timer messages will appear in the panel." = "Сообщения USB и таймера появятся в панели.";
 "open notification settings" = "открыть настройки уведомлений";
+"open" = "открыть";
 "SOUND" = "ЗВУК";
 "play" = "послушать";
 "Plays when a focus session ends." = "Играет в конце сеанса фокуса.";
@@ -315,7 +331,7 @@
 "Welcome to Bento" = "Добро пожаловать в Bento";
 "Choose what Bento should show. You can change this later in Settings." = "Выберите, что показывать в Bento. Это можно изменить позже в настройках.";
 "CURRENT SHORTCUTS" = "ТЕКУЩИЕ СОЧЕТАНИЯ";
-"Change shortcuts later in Settings → hotkeys." = "Сочетания можно изменить позже в настройках → горячие клавиши.";
+"Change shortcuts later in Settings → Shortcuts." = "Сочетания можно изменить позже в настройках → Горячие клавиши.";
 "NOTIFICATIONS" = "УВЕДОМЛЕНИЯ";
 "Bento can notify you when a focus session ends or a USB device connects. Without permission it shows the same message inside the panel." = "Bento может сообщать об окончании сеанса фокуса или подключении USB-устройства. Без разрешения то же сообщение появится внутри панели.";
 "Allow notifications" = "Разрешить уведомления";
@@ -329,3 +345,6 @@
 "Bento has no telemetry. The only network request is the Sparkle update check." = "В Bento нет телеметрии. Единственный сетевой запрос — проверка обновлений Sparkle.";
 "Free software under the GNU General Public License v3.0." = "Свободное ПО под лицензией GNU General Public License v3.0.";
 "Open Setup…" = "Открыть настройку…";
+"THEME CREDITS" = "АВТОРЫ ТЕМ";
+"Paper & Ember — original Bento palettes" = "Paper и Ember — оригинальные палитры Bento";
+"MIT License" = "Лицензия MIT";
