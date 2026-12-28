@@ -757,7 +757,7 @@ private struct SystemSettingsPage: View {
     @ObservedObject var notifications: NotificationService
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 10) {
             StartupSettingsSection(loginItem: loginItem, settings: settings)
             LanguageSettingsSection(defaults: settings.defaults)
             if notifications.isDenied {
@@ -777,7 +777,7 @@ private struct StartupSettingsSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             SectionHeader("STARTUP")
-            Spacer().frame(height: 4)
+            Spacer().frame(height: 3)
 
             if let loginItem {
                 SettingsToggleRow(
@@ -836,7 +836,7 @@ private struct LanguageSettingsSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             SectionHeader("LANGUAGE")
-            Spacer().frame(height: 4)
+            Spacer().frame(height: 3)
 
             HStack(spacing: 6) {
                 ForEach(AppLanguage.allCases) { option in
@@ -903,7 +903,7 @@ private struct UpdatesSettingsSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             SectionHeader("UPDATES")
-            Spacer().frame(height: 4)
+            Spacer().frame(height: 3)
 
             SettingsToggleRow(
                 title: "Check for updates automatically",
@@ -914,7 +914,7 @@ private struct UpdatesSettingsSection: View {
                 accessibilityLabel: "Check for updates automatically"
             )
 
-            Spacer().frame(height: 4)
+            Spacer().frame(height: 3)
 
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Button {

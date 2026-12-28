@@ -1281,6 +1281,8 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
         let contentWidth = SettingsLayout.contentWidth
         // The pane reserves one point below the content for the scroll fallback.
         let maxHeight = SettingsLayout.contentHeight - 1
+        var measurements: [(String, CGFloat)] = []
+        var fitFailed = false
 
         func fittedHeight(
             page: SettingsPage,
@@ -1300,8 +1302,21 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
             .frame(width: contentWidth, alignment: .topLeading)
             let hosting = NSHostingView(rootView: view)
             hosting.frame = NSRect(x: 0, y: 0, width: contentWidth, height: 1200)
+            let window = NSWindow(
+                contentRect: hosting.frame,
+                styleMask: [.borderless],
+                backing: .buffered,
+                defer: false
+            )
+            window.appearance = NSAppearance(named: .aqua)
+            window.contentView = hosting
+            window.isReleasedWhenClosed = false
+            window.setFrameOrigin(NSPoint(x: -4000, y: -4000))
             hosting.layoutSubtreeIfNeeded()
-            return ceil(hosting.fittingSize.height)
+            let height = ceil(hosting.fittingSize.height)
+            window.orderOut(nil)
+            window.contentView = nil
+            return height
         }
 
         func check(
@@ -1324,13 +1339,16 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
                     authorizationStatus: .authorized
                 )
             )
+            measurements.append((context, height))
             if scrolls {
                 if height <= SettingsLayout.contentHeight {
+                    fitFailed = true
                     failures.append(
                         "\(context) settings page is expected to scroll, but fits \(Int(height)) pt"
                     )
                 }
             } else if height > maxHeight {
+                fitFailed = true
                 failures.append(
                     "\(context) settings page needs \(Int(height)) pt, limit \(Int(maxHeight)) pt"
                 )
@@ -1393,6 +1411,14 @@ final class SelfTestDelegate: NSObject, NSApplicationDelegate {
         probe.setHotKeyRegistrationFailures([])
         probe.appearance = .bento
         probe.themePreset = .paper
+
+        if fitFailed
+            || ProcessInfo.processInfo.environment["BENTO_FIT_VERBOSE"] != nil
+        {
+            for (context, height) in measurements {
+                print("fit \(context): \(Int(height)) pt (limit \(Int(maxHeight)) pt)")
+            }
+        }
     }
 
     private func checkColorPane(

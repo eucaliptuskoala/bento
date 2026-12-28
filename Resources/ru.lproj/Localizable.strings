@@ -103,7 +103,7 @@
 "System" = "Система";
 "English" = "English";
 "Русский" = "Русский";
-"Changes apply after Bento relaunches." = "Изменения вступят в силу после перезапуска Bento.";
+"Changes apply after Bento relaunches." = "Изменения — после перезапуска Bento.";
 "Relaunch Bento?" = "Перезапустить Bento?";
 "The language changes after Bento restarts." = "Язык изменится после перезапуска Bento.";
 "Relaunch" = "Перезапустить";
@@ -142,7 +142,7 @@
 "play" = "послушать";
 "Plays when a focus session ends." = "Играет в конце сеанса фокуса.";
 "UPDATES" = "ОБНОВЛЕНИЯ";
-"Check for updates automatically" = "Проверять обновления автоматически";
+"Check for updates automatically" = "Автопроверка обновлений";
 "check now" = "проверить";
 "Check for updates now" = "Проверить обновления сейчас";
 "never checked" = "ещё не проверялось";
