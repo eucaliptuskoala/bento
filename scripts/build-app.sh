@@ -5,13 +5,8 @@ cd "$(dirname "$0")/.."
 CONFIG="${1:-release}"
 APP="build/Bento.app"
 
-if [ "$(uname -m)" = "arm64" ]; then
-    swift build -c "$CONFIG" --product Bento --arch arm64 --arch x86_64
-    BIN="$(swift build -c "$CONFIG" --show-bin-path --arch arm64 --arch x86_64)/Bento"
-else
-    swift build -c "$CONFIG" --product Bento
-    BIN="$(swift build -c "$CONFIG" --show-bin-path)/Bento"
-fi
+swift build -c "$CONFIG" --product Bento --arch arm64 --arch x86_64
+BIN="$(swift build -c "$CONFIG" --show-bin-path --arch arm64 --arch x86_64)/Bento"
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Frameworks"
